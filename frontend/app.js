@@ -1,18 +1,17 @@
 /**
- * TapSafe Consumer-First Frontend Logic (Clean Vanilla JS)
- * Human-friendly main experience, with full technical forensic report tucked inside
- * an optional collapsible drawer for analysts and hackathon judges.
+ * TapSafe Frontend Logic (Clean Vanilla JS)
+ * Drives the consumer-first UI, SVG Risk Gauge, Amazon Polly / Browser Voice playback,
+ * high-resolution bilingual WhatsApp Warning Card canvas, and collapsible technical report.
  */
 
 (function () {
   const CFG = window.TAPSAFE_CONFIG || {
     APP_NAME: "TapSafe",
-    TAGLINE:
-      "Received a wedding card, gift file, or bank link on WhatsApp? Check it safely online first — we tell you in simple English, Hindi, or Bengali if it’s a scam.",
     API_BASE_URL: "",
   };
 
   const API_BASE = (CFG.API_BASE_URL || "").replace(/\/$/, "");
+  const GAUGE_CIRCUMFERENCE = 2 * Math.PI * 42; // r = 42 -> 263.89
   let currentReport = null;
   let currentLang = "en";
   const $ = (id) => document.getElementById(id);
@@ -22,9 +21,9 @@
   $("footer-brand").textContent = CFG.APP_NAME;
   document.title = `${CFG.APP_NAME} — Check WhatsApp Invites & Links Safely`;
 
-  // Top-level View Switching
+  // Top-level View Navigation
   function switchView(viewName) {
-    document.querySelectorAll(".nav-btn").forEach((b) => {
+    document.querySelectorAll(".nav-tab").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === viewName);
     });
     document.querySelectorAll(".view").forEach((v) => {
@@ -34,17 +33,17 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
   $("brand-home").addEventListener("click", () => switchView("scanner"));
   $("btn-open-arch").addEventListener("click", () => switchView("architecture"));
   $("btn-back-scanner").addEventListener("click", () => switchView("scanner"));
 
-  // Input Tab Switching (File vs Link)
-  document.querySelectorAll(".seg-btn").forEach((btn) => {
+  // Input Mode Switch (File vs Link)
+  document.querySelectorAll(".mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
       document.querySelectorAll(".input-panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       $(`panel-${btn.dataset.inputTab}`).classList.add("active");
@@ -52,7 +51,7 @@
     });
   });
 
-  // Result Sub-Tab Switching (3 clean human tabs)
+  // Report Sub-Tabs
   function switchResultTab(tabName) {
     document.querySelectorAll(".rtab").forEach((b) => {
       b.classList.toggle("active", b.dataset.rtab === tabName);
@@ -94,8 +93,8 @@
     }
   });
 
-  // 1-Click Safe Demos
-  document.querySelectorAll(".chip[data-demo]").forEach((btn) => {
+  // Harmless Demo Sample Cards
+  document.querySelectorAll(".sample-card[data-demo]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const demoName = btn.dataset.demo;
       try {
@@ -111,7 +110,7 @@
     });
   });
 
-  // URL Scan
+  // URL Scan Actions
   $("btn-scan-url").addEventListener("click", () => {
     const text = $("url-input").value.trim();
     if (!text) return showError("Please paste a WhatsApp link or message first.");
@@ -129,7 +128,7 @@
     scanUrl($("url-input").value);
   });
 
-  // Language Switch
+  // Language Switcher
   document.querySelectorAll(".lang-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       currentLang = btn.dataset.lang;
@@ -139,7 +138,7 @@
     });
   });
 
-  // Voice Alert
+  // Voice Alert Playback
   $("btn-play-voice").addEventListener("click", () => {
     if (!currentReport) return;
     const audioEl = $("polly-audio");
@@ -149,7 +148,7 @@
       audioEl.src = pollyUrl;
       audioEl.classList.remove("hidden");
       audioEl.play().catch(() => {});
-      $("voice-source").textContent = "Playing voice warning aloud";
+      $("voice-source").textContent = "Playing spoken alert aloud";
       return;
     }
 
@@ -161,11 +160,11 @@
       u.lang = currentLang === "hi" ? "hi-IN" : currentLang === "bn" ? "bn-IN" : "en-IN";
       u.rate = 0.95;
       window.speechSynthesis.speak(u);
-      $("voice-source").textContent = "Playing voice warning aloud";
+      $("voice-source").textContent = "Playing spoken alert aloud";
     }
   });
 
-  // WhatsApp Card Download & Copy
+  // Download & Copy Actions
   $("btn-download-card").addEventListener("click", () => {
     const link = document.createElement("a");
     link.download = `${CFG.APP_NAME}_Family_Warning.png`;
@@ -175,29 +174,28 @@
 
   $("btn-copy-wa").addEventListener("click", () => {
     if (!currentReport) return;
-    const emoji = currentReport.verdict === "DANGER" ? "🚨" : currentReport.verdict === "SUSPICIOUS" ? "⚠️" : "✅";
     const hiText = (currentReport.translations && currentReport.translations.hi) || "";
     const msg = [
-      `${emoji} *${CFG.APP_NAME} FAMILY SAFETY ALERT*`,
+      `*${CFG.APP_NAME} FAMILY SAFETY ALERT*`,
       `File/Link: ${currentReport.filename}`,
       `Result: *${currentReport.verdict} (${currentReport.risk_score}/100)*`,
       "",
       currentReport.summary_en,
       hiText ? `\nहिंदी चेतावनी: ${hiText}` : "",
       "",
-      "📞 Cyber Fraud Helpline: 1930 | Report: https://sancharsaathi.gov.in/",
+      "Cyber Fraud Helpline: 1930 | Report: https://sancharsaathi.gov.in/",
     ].join("\n");
-    copyText(msg, $("btn-copy-wa"), "✅ Copied for WhatsApp!");
+    copyText(msg, $("btn-copy-wa"), "Copied for WhatsApp");
   });
 
   $("btn-copy-incident").addEventListener("click", () => {
     if (!currentReport) return;
     const dex = currentReport.dex_analysis || {};
     const evidence = [
-      `Suspected Cyber Fraud Report (${CFG.APP_NAME})`,
+      `Suspected Cyber Fraud Evidence (${CFG.APP_NAME})`,
       `File/Link: ${currentReport.filename}`,
-      `Risk Score: ${currentReport.verdict} (${currentReport.risk_score}/100)`,
-      `SHA-256 Fingerprint: ${currentReport.sha256}`,
+      `Result: ${currentReport.verdict} (${currentReport.risk_score}/100)`,
+      `SHA-256: ${currentReport.sha256}`,
       currentReport.package_name ? `Package/Domain: ${currentReport.package_name}` : "",
       (dex.targeted_upi_apps || []).length ? `Targeted UPI Apps: ${dex.targeted_upi_apps.join(", ")}` : "",
       (dex.telegram_bots || []).length ? `Telegram Bot C2: ${dex.telegram_bots.join(", ")}` : "",
@@ -206,19 +204,19 @@
     ]
       .filter(Boolean)
       .join("\n");
-    copyText(evidence, $("btn-copy-incident"), "✅ Details Copied!");
+    copyText(evidence, $("btn-copy-incident"), "Details Copied");
   });
 
   $("btn-refresh-radar").addEventListener("click", loadRadar);
 
-  // Cloud API Flows
+  // API Flows
   async function scanFile(file) {
     hideError();
     if (file.size > 15 * 1024 * 1024) {
-      return showError("File is larger than 15 MB.");
+      return showError("File exceeds the 15 MB size limit.");
     }
     try {
-      showProgress("Checking your file safely online…", `Preparing secure check for ${file.name}`);
+      showProgress("Preparing private cloud check…", file.name);
       let presignResp;
       try {
         presignResp = await fetch(`${API_BASE}/api/presign`, {
@@ -232,7 +230,7 @@
       const presign = await presignResp.json();
       if (!presignResp.ok) throw new Error(presign.error || "Could not start file check.");
 
-      showProgress("Uploading to secure cloud quarantine…", "Your phone or PC never runs this file.");
+      showProgress("Uploading to isolated quarantine…", "Your device never executes this file.");
       let putResp;
       try {
         putResp = await fetch(presign.upload_url, {
@@ -245,7 +243,7 @@
       }
       if (!putResp.ok) throw new Error(`Upload failed (HTTP ${putResp.status}).`);
 
-      showProgress("Inspecting inside the file safely…", "Checking for fake extensions, hidden OTP theft & preparing voice warning");
+      showProgress("Inspecting inside file safely…", "Checking permissions, hidden links, and preparing Hindi & Bengali voice alerts");
       const report = await pollScanResult(presign.scan_id);
       hideProgress();
       renderReport(report);
@@ -262,17 +260,17 @@
       if (resp.ok) {
         const data = await resp.json();
         if (data.status === "COMPLETED") return data;
-        if (data.status === "FAILED") throw new Error(data.error || "File inspection failed.");
+        if (data.status === "FAILED") throw new Error(data.error || "Inspection failed.");
       }
       await new Promise((r) => setTimeout(r, 1500));
     }
-    throw new Error("Check took too long. Please try again.");
+    throw new Error("The check took longer than expected. Please try again.");
   }
 
   async function scanUrl(text) {
     hideError();
     try {
-      showProgress("Checking link & message safely…", "Inspecting for fake websites, brand spoofing & malware links");
+      showProgress("Analyzing link & message…", "Checking spoofed domains, registration age & malware feeds");
       const resp = await fetch(`${API_BASE}/api/scan-url`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -300,7 +298,7 @@
 
       const items = data.items || [];
       if (!items.length) {
-        $("radar-list").innerHTML = `<p class="muted">No scam alerts recorded yet. Try scanning one of the sample invites!</p>`;
+        $("radar-list").innerHTML = `<p class="muted-copy">No scam alerts recorded yet. Try one of the harmless sample invites to see alerts appear here.</p>`;
         return;
       }
 
@@ -319,7 +317,7 @@
         )
         .join("");
     } catch {
-      $("radar-list").innerHTML = `<p class="muted">Recent alerts are temporarily unavailable.</p>`;
+      $("radar-list").innerHTML = `<p class="muted-copy">Recent alerts are temporarily unavailable.</p>`;
     }
   }
 
@@ -330,65 +328,71 @@
 
     const card = $("result-card");
     card.classList.remove("hidden");
-    $("tech-drawer").open = false; // Keep technical details cleanly collapsed by default!
+    $("tech-drawer").open = false;
     switchResultTab("summary");
 
     const banner = $("verdict-banner");
-    banner.className = `verdict-top ${report.verdict}`;
-    $("verdict-pill").textContent = report.verdict === "DANGER" ? "SCAM ALERT" : report.verdict === "SUSPICIOUS" ? "BE CAREFUL" : "SAFE";
-    $("score-num").textContent = report.risk_score ?? 0;
+    banner.className = `verdict-hero ${report.verdict}`;
+    $("verdict-pill").textContent =
+      report.verdict === "DANGER" ? "Scam Alert" : report.verdict === "SUSPICIOUS" ? "Be Careful" : "Verified Safe";
+
+    const score = Math.max(0, Math.min(100, Number(report.risk_score) || 0));
+    $("score-num").textContent = score;
+    const arc = $("gauge-arc");
+    const targetOffset = GAUGE_CIRCUMFERENCE * (1 - score / 100);
+    arc.style.strokeDashoffset = String(GAUGE_CIRCUMFERENCE);
+    requestAnimationFrame(() => {
+      arc.style.strokeDashoffset = String(targetOffset);
+    });
+
     const hits = report.campaign_hits || 1;
     $("wave-pill").textContent =
-      report.verdict === "SAFE"
-        ? `Checked ${hits}×`
-        : `Reported ${hits}× across India`;
+      report.verdict === "SAFE" ? `Checked ${hits}×` : `Reported ${hits}× across India`;
 
     const titles = {
-      DANGER: "STOP! Do Not Install or Open This",
+      DANGER: "STOP — Do Not Install or Open This",
       SUSPICIOUS: "Be Careful — Confirm With the Sender First",
       SAFE: "Looks Safe — No Hidden Scam App Found",
     };
     $("verdict-headline").textContent = titles[report.verdict] || report.verdict;
-    $("verdict-meta").textContent = `${report.filename}`;
+    $("verdict-meta").textContent = report.filename || "";
 
-    // Plain-English Highlight Chips
+    // Plain-English Signals
     const dex = report.dex_analysis || {};
-    const highlights = [];
-    if (report.is_disguised) highlights.push({ text: "🎭 Pretends to be a document, actually an app", cls: "" });
-    if ((dex.telegram_bots || []).length) highlights.push({ text: "✈️ Secretly sends your OTPs to scammers on Telegram", cls: "" });
+    const signals = [];
+    if (report.is_disguised) signals.push("Disguised as a document, actually an Android app");
+    if ((dex.telegram_bots || []).length) signals.push("Sends stolen OTPs to scammers on Telegram");
     if ((dex.targeted_upi_apps || []).length)
-      highlights.push({ text: `💳 Targets ${dex.targeted_upi_apps.slice(0, 3).join(", ")}`, cls: "" });
+      signals.push(`Targets ${dex.targeted_upi_apps.slice(0, 3).join(", ")}`);
     if ((report.intent_actions || []).includes("android.provider.Telephony.SMS_RECEIVED"))
-      highlights.push({ text: "📩 Intercepts bank SMS OTPs", cls: "" });
+      signals.push("Intercepts incoming bank SMS OTPs");
     if ((report.intent_actions || []).includes("android.app.action.DEVICE_ADMIN_ENABLED"))
-      highlights.push({ text: "🔒 Tries to block uninstalling", cls: "" });
+      signals.push("Attempts to block uninstalling");
 
-    if (highlights.length) {
+    if (signals.length) {
       $("highlight-strip").classList.remove("hidden");
-      $("highlight-strip").innerHTML = highlights
-        .map((h) => `<span class="hl-chip ${h.cls}">${escapeHtml(h.text)}</span>`)
-        .join("");
+      $("highlight-strip").innerHTML = signals.map((s) => `<span class="sig-chip">${escapeHtml(s)}</span>`).join("");
     } else {
       $("highlight-strip").classList.add("hidden");
     }
 
     updateLanguageView();
 
-    // Plain 3-Step Scam Story inside Tab 1
+    // 3-Step Visual Timeline
     const chains = report.attack_chains || [];
     $("chain-wrap").classList.toggle("hidden", chains.length === 0);
     $("chain-grid").innerHTML = chains
       .map(
         (c) => `
-        <div class="chain-card">
-          <div class="chain-num">Step ${escapeHtml(c.step)}</div>
+        <div class="step-card">
+          <span class="step-num">STEP 0${escapeHtml(c.step)}</span>
           <h4>${escapeHtml(c.title)}</h4>
           <p>${escapeHtml(c.plain_english)}</p>
         </div>`
       )
       .join("");
 
-    // Collapsed Technical Report (For Analysts & Judges)
+    // Collapsible Technical Report
     const metaTiles = [
       ["Magic Bytes", report.magic_type],
       ["Detected Type", report.detected_type],
@@ -419,9 +423,9 @@
     $("dex-apis-list").innerHTML = exfilRows
       .map(
         (r) => `
-        <div class="forensic-row">
+        <div class="tech-row">
           <span class="sev sev-${r.sev}">${r.sev}</span><strong>${escapeHtml(r.title)}</strong>
-          <div class="forensic-sub">${escapeHtml(r.detail)}</div>
+          <div class="tech-row-sub">${escapeHtml(r.detail)}</div>
         </div>`
       )
       .join("");
@@ -430,7 +434,7 @@
       $("signer-block").classList.remove("hidden");
       const hints = (report.signer_info.hints || []).join(" • ");
       $("signer-detail").innerHTML = `<strong>${escapeHtml(report.signer_info.summary)}</strong>${
-        hints ? `<div class="forensic-sub">Hints: ${escapeHtml(hints)}</div>` : ""
+        hints ? `<div class="tech-row-sub">Hints: ${escapeHtml(hints)}</div>` : ""
       }`;
     } else {
       $("signer-block").classList.add("hidden");
@@ -445,10 +449,10 @@
     $("perm-list").innerHTML = perms
       .map(
         (p) => `
-        <div class="forensic-row">
+        <div class="tech-row">
           <span class="sev sev-${escapeHtml(p.severity)}">${escapeHtml(p.severity)}</span>
           <strong>${escapeHtml(p.short_name)}</strong> — ${escapeHtml(p.label)}
-          <div class="forensic-sub">${escapeHtml(p.plain)}</div>
+          <div class="tech-row-sub">${escapeHtml(p.plain)}</div>
         </div>`
       )
       .join("");
@@ -461,14 +465,14 @@
       ? report.flags
           .map(
             (f) => `
-            <div class="forensic-row">
+            <div class="tech-row">
               <span class="sev sev-${escapeHtml(f.severity)}">${escapeHtml(f.severity)}</span>
               <strong>${escapeHtml(f.title)}</strong>
-              <div class="forensic-sub">${escapeHtml(f.detail)}</div>
+              <div class="tech-row-sub">${escapeHtml(f.detail)}</div>
             </div>`
           )
           .join("")
-      : `<p class="muted">No suspicious flags triggered.</p>`;
+      : `<p class="muted-copy">No suspicious flags triggered.</p>`;
 
     $("safety-actions").innerHTML = (report.safety_actions || []).map((a) => `<li>${escapeHtml(a)}</li>`).join("");
 
@@ -489,13 +493,14 @@
     if (pollyUrl) {
       audioEl.src = pollyUrl;
       audioEl.classList.remove("hidden");
-      $("voice-source").textContent = "Voice alert ready — tap Listen or Play";
+      $("voice-source").textContent = "Spoken alert ready — press Listen or Play";
     } else {
       audioEl.classList.add("hidden");
-      $("voice-source").textContent = "Tap Listen to hear this warning aloud";
+      $("voice-source").textContent = "Choose a language and tap Listen aloud";
     }
   }
 
+  // Editorial High-Res Bilingual Family Warning Card (1080x640)
   function drawWhatsAppCard(report) {
     const canvas = $("wa-canvas");
     const ctx = canvas.getContext("2d");
@@ -503,71 +508,75 @@
     const H = canvas.height;
 
     const theme = {
-      DANGER: { header: "#b91c1c", bg: "#fef2f2", accent: "#dc2626", title: "STOP! FAKE INVITE SCAM ALERT" },
-      SUSPICIOUS: { header: "#b45309", bg: "#fffbeb", accent: "#d97706", title: "CAUTION! SUSPICIOUS FILE / LINK" },
-      SAFE: { header: "#15803d", bg: "#f0fdf4", accent: "#16a34a", title: "VERIFIED SAFE DOCUMENT" },
-    }[report.verdict] || { header: "#0f172a", bg: "#f8fafc", accent: "#334155", title: "SAFETY REPORT" };
+      DANGER: { band: "#b91c1c", soft: "#fef2f2", accent: "#dc2626", title: "SCAM ALERT — DO NOT INSTALL" },
+      SUSPICIOUS: { band: "#b45309", soft: "#fffbeb", accent: "#d97706", title: "CAUTION — VERIFY BEFORE OPENING" },
+      SAFE: { band: "#15803d", soft: "#f0fdf4", accent: "#16a34a", title: "VERIFIED SAFE DOCUMENT" },
+    }[report.verdict] || { band: "#0f172a", soft: "#f8fafc", accent: "#334155", title: "SAFETY REPORT" };
 
-    ctx.fillStyle = theme.bg;
+    ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = theme.header;
-    ctx.fillRect(0, 0, W, 108);
+
+    // Top Band
+    ctx.fillStyle = theme.band;
+    ctx.fillRect(0, 0, W, 128);
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 30px Segoe UI, sans-serif";
-    ctx.fillText(theme.title, 36, 54);
-    ctx.font = "600 17px Segoe UI, sans-serif";
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.fillText(`Checked safely by ${CFG.APP_NAME} — Share with family`, 36, 85);
+    ctx.font = "800 34px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    ctx.fillText(theme.title, 44, 62);
 
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.font = "500 18px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    ctx.fillText(`Verified by ${CFG.APP_NAME}  •  Forward to protect family & elders`, 44, 98);
+
+    // Score Pill
     ctx.fillStyle = "#ffffff";
-    roundRect(ctx, W - 168, 20, 132, 68, 12);
+    roundRect(ctx, W - 196, 26, 152, 76, 16);
     ctx.fill();
     ctx.fillStyle = theme.accent;
-    ctx.font = "bold 31px Segoe UI, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`${report.risk_score}/100`, W - 102, 55);
-    ctx.font = "bold 12px Segoe UI, sans-serif";
-    ctx.fillText("DANGER SCORE", W - 102, 76);
+    ctx.font = "800 34px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    ctx.fillText(`${report.risk_score}/100`, W - 120, 65);
+    ctx.font = "700 12px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    ctx.fillText("DANGER SCORE", W - 120, 88);
     ctx.textAlign = "left";
 
-    ctx.fillStyle = "#ffffff";
-    roundRect(ctx, 36, 130, W - 72, 62, 10);
+    // File Callout Box
+    ctx.fillStyle = theme.soft;
+    roundRect(ctx, 44, 156, W - 88, 72, 14);
     ctx.fill();
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
     ctx.fillStyle = "#64748b";
-    ctx.font = "bold 12px Segoe UI, sans-serif";
-    ctx.fillText("CHECKED FILE / LINK", 54, 153);
+    ctx.font = "700 12px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    ctx.fillText("CHECKED FILE OR LINK", 64, 182);
     ctx.fillStyle = "#0f172a";
-    ctx.font = "bold 20px Segoe UI, sans-serif";
-    ctx.fillText(truncate(report.filename, 56), 54, 179);
+    ctx.font = "700 21px 'JetBrains Mono', monospace";
+    ctx.fillText(truncate(report.filename, 56), 64, 212);
 
+    // English Explanation
     ctx.fillStyle = "#0f172a";
-    ctx.font = "bold 16px Segoe UI, sans-serif";
-    ctx.fillText("Why this matters:", 36, 226);
-    ctx.font = "18px Segoe UI, sans-serif";
-    ctx.fillStyle = "#1e293b";
-    let y = wrapText(ctx, report.summary_en || "", 36, 254, W - 72, 26, 4);
+    ctx.font = "700 16px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    ctx.fillText("Summary", 44, 268);
+    ctx.fillStyle = "#334155";
+    ctx.font = "500 20px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    let y = wrapText(ctx, report.summary_en || "", 44, 298, W - 88, 30, 4);
 
+    // Hindi Explanation
     const hi = report.translations && report.translations.hi;
     if (hi) {
-      y += 12;
+      y += 16;
       ctx.fillStyle = theme.accent;
-      ctx.font = "bold 16px Segoe UI, sans-serif";
-      ctx.fillText("हिंदी चेतावनी (परिवार के साथ साझा करें):", 36, y);
+      ctx.font = "700 16px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
+      ctx.fillText("हिंदी चेतावनी (परिवार के साथ साझा करें)", 44, y);
       ctx.fillStyle = "#0f172a";
-      ctx.font = "18px Segoe UI, sans-serif";
-      wrapText(ctx, hi, 36, y + 28, W - 72, 26, 3);
+      ctx.font = "500 20px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
+      wrapText(ctx, hi, 44, y + 32, W - 88, 30, 3);
     }
 
+    // Bottom Helpline Strip
     ctx.fillStyle = "#0f172a";
-    ctx.fillRect(0, H - 62, W, 62);
+    ctx.fillRect(0, H - 72, W, 72);
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 16.5px Segoe UI, sans-serif";
-    ctx.fillText("Cyber Fraud Helpline: 1930   |   Report: sancharsaathi.gov.in (Chakshu)", 36, H - 24);
+    ctx.font = "600 18px 'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+    ctx.fillText("National Cyber Fraud Helpline: 1930   •   Report online: sancharsaathi.gov.in", 44, H - 29);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -597,7 +606,7 @@
       }
     }
     if (line) {
-      ctx.fillText(truncate(line, 88), x, y);
+      ctx.fillText(truncate(line, 92), x, y);
       y += lh;
     }
     return y;
@@ -614,7 +623,7 @@
   }
   function hideProgress() { $("progress-box").classList.add("hidden"); }
   function showError(m) {
-    $("error-box").textContent = `⚠️ ${m}`;
+    $("error-box").textContent = m;
     $("error-box").classList.remove("hidden");
   }
   function hideError() { $("error-box").classList.add("hidden"); }
