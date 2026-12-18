@@ -1,0 +1,132 @@
+"""Unit tests for the pure-Python APK/AXML and URL forensic core."""
+
+from __future__ import annotations
+
+import io
+import pathlib
+import sys
+import unittest
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "demo_assets"))
+
+from core.apk_analyzer import analyze_file_bytes  # noqa: E402
+from core.axml_parser import parse_axml_manifest  # noqa: E402
+from core.url_analyzer import analyze_url_or_message  # noqa: E402
+from generate_demo_samples import (  # noqa: E402
+    build_clean_pdf_bytes,
+    build_harmless_apk_bytes,
+    build_valid_axml,
+)
+
+
+class TestAxmlParser(unittest.TestCase):
+    def test_parses_utf16_and_utf8_axml(self) -> None:
+        perms = [
+            "android.permission.RECEIVE_SMS",
+            "android.permission.READ_SMS",
+            "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        ]
+        for use_utf8 in (False, True):
+            raw = build_valid_axml("com.test.wedding", perms, use_utf8=use_utf8)
+            parsed = parse_axml_manifest(raw)
+            self.assertTrue(parsed["valid_axml"])
+            self.assertEqual(parsed["package_name"], "com.test.wedding")
+            self.assertEqual(set(parsed["permissions"]), set(perms))
+
+    def test_handles_truncated_bytes_safely(self) -> None:
+        parsed = parse_axml_manifest(b"\x03\x00\x08\x00\xff\xff")
+        self.assertFalse(parsed["valid_axml"])
+        self.assertEqual(parsed["permissions"], [])
+
+
+class TestApkAnalyzer(unittest.TestCase):
+    def test_wedding_invite_pdf_apk_is_danger(self) -> None:
+        apk_bytes = build_harmless_apk_bytes(
+            package_name="com.wedding.invite.fake",
+            permissions=[
+                "android.permission.RECEIVE_SMS",
+                "android.permission.READ_SMS",
+                "android.permission.BIND_ACCESSIBILITY_SERVICE",
+                "android.permission.READ_CONTACTS",
+            ],
+            dummy_urls=["http://otp-steal.example/collect"],
+        )
+        report = analyze_file_bytes(apk_bytes, "Sharma_Wedding_Invite_2026.pdf.apk")
+        self.assertEqual(report["verdict"], "DANGER")
+        self.assertGreaterEqual(report["risk_score"], 90)
+        self.assertTrue(report["is_apk"])
+        self.assertTrue(report["is_disguised"])
+        self.assertTrue(report["valid_axml"])
+        self.assertEqual(report["lure_category"], "wedding_invite")
+        self.assertEqual(len(report["attack_chains"]), 3)
+        self.assertIn("http://otp-steal.example/collect", report["extracted_urls"])
+
+    def test_apk_renamed_to_pdf_caught_by_magic_bytes(self) -> None:
+        apk_bytes = build_harmless_apk_bytes(
+            package_name="com.sneaky.spoof",
+            permissions=["android.permission.READ_SMS"],
+            dummy_urls=[],
+        )
+        report = analyze_file_bytes(apk_bytes, "Wedding_Card.pdf")
+        self.assertEqual(report["verdict"], "DANGER")
+        self.assertTrue(report["is_disguised"])
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("MAGIC_BYTE_SPOOF", codes)
+
+    def test_genuine_pdf_is_safe(self) -> None:
+        pdf_bytes = build_clean_pdf_bytes()
+        report = analyze_file_bytes(pdf_bytes, "Genuine_Wedding_Card.pdf")
+        self.assertEqual(report["verdict"], "SAFE")
+        self.assertEqual(report["risk_score"], 0)
+        self.assertEqual(report["detected_type"], "PDF")
+        self.assertFalse(report["is_apk"])
+        self.assertEqual(report["attack_chains"], [])
+
+    def test_corrupt_zip_does_not_crash(self) -> None:
+        bad_bytes = b"PK\x03\x04not_a_real_zip_body"
+        report = analyze_file_bytes(bad_bytes, "broken.apk")
+        self.assertIn(report["verdict"], ("SUSPICIOUS", "DANGER"))
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("CORRUPT_ARCHIVE", codes)
+
+    def test_docx_is_not_falsely_flagged_as_apk(self) -> None:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("[Content_Types].xml", "<Types/>")
+            zf.writestr("word/document.xml", "<w:document/>")
+        report = analyze_file_bytes(buf.getvalue(), "Notes.docx")
+        self.assertEqual(report["verdict"], "SAFE")
+        self.assertEqual(report["detected_type"], "OFFICE_DOC")
+
+
+class TestUrlAnalyzer(unittest.TestCase):
+    def test_scam_whatsapp_wedding_apk_link(self) -> None:
+        msg = "Namaste! Sharma family invites you. Open card: http://xn--sharma-card.xyz/wedding.pdf.apk"
+        report = analyze_url_or_message(msg, live_lookup=False)
+        self.assertEqual(report["verdict"], "DANGER")
+        self.assertGreaterEqual(report["risk_score"], 85)
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("URL_DOUBLE_EXT_APK", codes)
+        self.assertIn("HOMOGLYPH_DOMAIN", codes)
+        self.assertIn("SUSPICIOUS_TLD", codes)
+
+    def test_brand_impersonation_sbi_kyc(self) -> None:
+        report = analyze_url_or_message(
+            "URGENT: Your SBI KYC blocked! Update now: http://sbi-kyc-update.top/verify",
+            live_lookup=False,
+        )
+        self.assertEqual(report["verdict"], "DANGER")
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("BRAND_IMPERSONATION", codes)
+
+    def test_official_gov_url_is_safe(self) -> None:
+        report = analyze_url_or_message("https://sancharsaathi.gov.in/", live_lookup=False)
+        self.assertEqual(report["verdict"], "SAFE")
+        self.assertEqual(report["risk_score"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
