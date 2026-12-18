@@ -85,6 +85,45 @@ class TestApkAnalyzer(unittest.TestCase):
         self.assertFalse(report["is_apk"])
         self.assertEqual(report["attack_chains"], [])
 
+    def test_computer_security_lecture_pdf_has_zero_false_positive(self) -> None:
+        # Regression test: Security notes mentioning /JavaScript or /Launch as plain text must stay SAFE
+        lecture_pdf = build_clean_pdf_bytes(
+            "Computer Security Lecture: PDF /JavaScript and /Launch Attack Vectors"
+        )
+        report = analyze_file_bytes(lecture_pdf, "Computer_Security_Unit4.pdf")
+        self.assertEqual(report["verdict"], "SAFE")
+        self.assertEqual(report["risk_score"], 0)
+
+    def test_real_active_js_action_pdf_is_flagged(self) -> None:
+        malicious_pdf = b"%PDF-1.4\n1 0 obj\n<< /Type /Action /S /JavaScript /JS (app.alert('pwn')) >>\nendobj\n%%EOF"
+        report = analyze_file_bytes(malicious_pdf, "Invoice_Script.pdf")
+        self.assertEqual(report["verdict"], "SUSPICIOUS")
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("PDF_EMBEDDED_SCRIPT", codes)
+
+    def test_deep_dex_telegram_upi_and_cert_forensics(self) -> None:
+        apk_bytes = build_harmless_apk_bytes(
+            package_name="com.wedding.deep.test",
+            permissions=["android.permission.RECEIVE_SMS", "android.permission.BIND_ACCESSIBILITY_SERVICE"],
+            intent_actions=["android.provider.Telephony.SMS_RECEIVED", "android.app.action.DEVICE_ADMIN_ENABLED"],
+            dummy_urls=["https://api.telegram.org/bot12345:DEMO/sendMessage"],
+            dex_strings=["SmsManager", "performGlobalAction", "com.phonepe.app", "net.one97.paytm"],
+            include_debug_cert=True,
+        )
+        report = analyze_file_bytes(apk_bytes, "Sharma_Wedding_Invite.pdf.apk")
+        self.assertEqual(report["verdict"], "DANGER")
+        self.assertTrue(report["dex_analysis"]["valid_dex_header"])
+        self.assertIn("PhonePe", report["dex_analysis"]["targeted_upi_apps"])
+        self.assertIn("Paytm", report["dex_analysis"]["targeted_upi_apps"])
+        self.assertTrue(report["dex_analysis"]["telegram_bots"])
+        self.assertTrue(report["signer_info"]["is_debug_or_suspicious"])
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("TELEGRAM_BOT_EXFIL", codes)
+        self.assertIn("INDIAN_UPI_APP_TARGETING", codes)
+        self.assertIn("SMS_RECEIVED_HIJACK", codes)
+        self.assertIn("DEVICE_ADMIN_LOCK", codes)
+        self.assertIn("DEBUG_SIGNED_APK", codes)
+
     def test_corrupt_zip_does_not_crash(self) -> None:
         bad_bytes = b"PK\x03\x04not_a_real_zip_body"
         report = analyze_file_bytes(bad_bytes, "broken.apk")

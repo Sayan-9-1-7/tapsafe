@@ -161,6 +161,7 @@ def parse_axml_manifest(manifest_bytes: bytes) -> dict[str, Any]:
         "package_name": "",
         "permissions": [],
         "components": [],
+        "intent_actions": [],
         "string_count": 0,
     }
 
@@ -180,6 +181,7 @@ def parse_axml_manifest(manifest_bytes: bytes) -> dict[str, Any]:
     strings: list[str] = []
     declared_permissions: set[str] = set()
     components: set[str] = set()
+    intent_actions: set[str] = set()
     package_name = ""
 
     offset = top_header_size
@@ -249,19 +251,32 @@ def parse_axml_manifest(manifest_bytes: bytes) -> dict[str, Any]:
                         declared_permissions.add(comp_perm)
                     if comp_name:
                         components.add(f"{tag_name}:{comp_name}")
+                elif tag_name == "action":
+                    act_name = elem_attrs.get("name", "")
+                    if act_name:
+                        intent_actions.add(act_name)
 
         offset += chunk_size
 
-    # Also harvest any android.permission.* strings from the string pool so
-    # even obfuscated manifests with unusual attribute tables are caught.
+    # Also harvest any android.permission.* and critical intent actions from string pool
+    critical_intent_tokens = (
+        "android.provider.Telephony.SMS_RECEIVED",
+        "android.app.action.DEVICE_ADMIN_ENABLED",
+        "android.intent.action.BOOT_COMPLETED",
+        "android.intent.action.NEW_OUTGOING_CALL",
+    )
     for s in strings:
         if "android.permission." in s:
             for match in PERMISSION_RE.findall(s):
                 declared_permissions.add(match)
+        for token in critical_intent_tokens:
+            if token in s:
+                intent_actions.add(token)
 
     result["package_name"] = package_name
     result["permissions"] = sorted(declared_permissions)
     result["components"] = sorted(components)[:20]
+    result["intent_actions"] = sorted(intent_actions)[:20]
     return result
 
 

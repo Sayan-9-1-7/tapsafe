@@ -2,15 +2,17 @@
 Generates 100% HARMLESS, spec-compliant demo files for testing and the hackathon video.
 
 ZERO malware or executable code is ever created:
-- The `.apk` samples are valid ZIP archives containing a spec-compliant Android
-  Binary XML (AXML) `AndroidManifest.xml` and a tiny dummy `classes.dex` placeholder
-  text buffer (not runnable Dalvik code) so our static dissector can demonstrate
-  real binary AXML + DEX scanning safely.
+- The `.apk` samples are valid ZIP archives containing:
+    1. A spec-compliant Android Binary XML (AXML) `AndroidManifest.xml`
+    2. A valid-header Dalvik `classes.dex` containing ONLY a non-executable string table
+       (zero executable bytecode methods!) so our binary DEX string-table parser runs cleanly.
+    3. A synthetic debug-certificate placeholder `META-INF/CERT.RSA`.
 - `Genuine_Wedding_Card.pdf` is a real, valid, clean PDF document.
 """
 
 from __future__ import annotations
 
+import io
 import pathlib
 import struct
 import zipfile
@@ -21,36 +23,48 @@ RES_XML_START_ELEMENT_TYPE = 0x0102
 TYPE_STRING = 0x03
 
 
+def _encode_uleb128(value: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = value & 0x7F
+        value >>= 7
+        if value != 0:
+            out.append(b | 0x80)
+        else:
+            out.append(b)
+            break
+    return bytes(out)
+
+
 def build_valid_axml(
     package_name: str,
     permissions: list[str],
+    intent_actions: list[str] | None = None,
     use_utf8: bool = False,
 ) -> bytes:
     """
     Build a strictly spec-compliant Android Binary XML (AXML) buffer containing:
       - RES_XML_TYPE header
-      - RES_STRING_POOL_TYPE (UTF-16LE by default, or UTF-8 if use_utf8=True)
-      - RES_XML_START_ELEMENT_TYPE for <manifest package="...">
-      - RES_XML_START_ELEMENT_TYPE for each <uses-permission name="..."/>
+      - RES_STRING_POOL_TYPE (UTF-16LE or UTF-8)
+      - <manifest package="...">
+      - <uses-permission name="..."/>
+      - <action name="..."/> (for receivers/intent-filters)
     """
-    strings: list[str] = ["manifest", "package", package_name, "uses-permission", "name"]
-    for perm in permissions:
-        if perm not in strings:
-            strings.append(perm)
+    actions = intent_actions or []
+    strings: list[str] = ["manifest", "package", package_name, "uses-permission", "action", "name"]
+    for item in permissions + actions:
+        if item not in strings:
+            strings.append(item)
     idx = {s: i for i, s in enumerate(strings)}
 
-    # 1. Encode String Pool payload
     offsets: list[int] = []
     blob = bytearray()
     for s in strings:
         offsets.append(len(blob))
         if use_utf8:
             utf8_bytes = s.encode("utf-8")
-            char_len = len(s)
-            byte_len = len(utf8_bytes)
-            # 1-byte lengths (all manifest strings here are < 128 bytes)
-            blob.append(char_len & 0x7F)
-            blob.append(byte_len & 0x7F)
+            blob.append(len(s) & 0x7F)
+            blob.append(len(utf8_bytes) & 0x7F)
             blob.extend(utf8_bytes)
             blob.append(0)
         else:
@@ -59,7 +73,6 @@ def build_valid_axml(
             blob.extend(utf16_bytes)
             blob.extend(b"\x00\x00")
 
-    # Align string blob to 4 bytes
     while len(blob) % 4 != 0:
         blob.append(0)
 
@@ -76,10 +89,10 @@ def build_valid_axml(
             header_size,
             pool_size,
             len(strings),
-            0,  # styleCount
+            0,
             flags,
             strings_start,
-            0,  # stylesStart
+            0,
         )
         + offsets_bytes
         + bytes(blob)
@@ -87,71 +100,82 @@ def build_valid_axml(
 
     def make_start_element(tag: str, attrs: list[tuple[str, str]]) -> bytes:
         node_header_size = 16
-        attr_ext = struct.pack(
-            "<iiHHHHHH",
-            -1,  # ns
-            idx[tag],
-            20,  # attributeStart
-            20,  # attributeSize
-            len(attrs),
-            0,
-            0,
-            0,
-        )
+        attr_ext = struct.pack("<iiHHHHHH", -1, idx[tag], 20, 20, len(attrs), 0, 0, 0)
         attr_bytes = bytearray()
         for k, v in attrs:
             attr_bytes.extend(
-                struct.pack(
-                    "<iiiHBBI",
-                    -1,  # attr ns
-                    idx[k],
-                    idx[v],  # rawValue
-                    8,  # typedValue.size
-                    0,  # typedValue.res0
-                    TYPE_STRING,
-                    idx[v],  # typedValue.data
-                )
+                struct.pack("<iiiHBBI", -1, idx[k], idx[v], 8, 0, TYPE_STRING, idx[v])
             )
         total_size = node_header_size + len(attr_ext) + len(attr_bytes)
-        node_header = struct.pack(
-            "<HHIIi",
-            RES_XML_START_ELEMENT_TYPE,
-            node_header_size,
-            total_size,
-            1,  # lineNumber
-            -1,  # comment
-        )
+        node_header = struct.pack("<HHIIi", RES_XML_START_ELEMENT_TYPE, node_header_size, total_size, 1, -1)
         return node_header + attr_ext + bytes(attr_bytes)
 
     element_chunks = [make_start_element("manifest", [("package", package_name)])]
     for perm in permissions:
         element_chunks.append(make_start_element("uses-permission", [("name", perm)]))
+    for act in actions:
+        element_chunks.append(make_start_element("action", [("name", act)]))
 
     body = string_pool_chunk + b"".join(element_chunks)
     top_header = struct.pack("<HHI", RES_XML_TYPE, 8, 8 + len(body))
     return top_header + body
 
 
+def build_harmless_dex_bytes(strings: list[str]) -> bytes:
+    """
+    Build a valid-header Dalvik DEX 035 binary containing ONLY a string_ids table
+    and string_data items (ZERO executable bytecode/methods).
+    """
+    header_size = 112
+    unique_strings = sorted(set(["HARMLESS_STATIC_DEMO_ONLY"] + strings))
+    string_ids_off = header_size
+    data_start = string_ids_off + len(unique_strings) * 4
+
+    data_blob = bytearray()
+    string_offsets: list[int] = []
+    for s in unique_strings:
+        string_offsets.append(data_start + len(data_blob))
+        raw = s.encode("utf-8")
+        data_blob.extend(_encode_uleb128(len(s)))
+        data_blob.extend(raw)
+        data_blob.append(0)
+
+    while len(data_blob) % 4 != 0:
+        data_blob.append(0)
+
+    id_table = b"".join(struct.pack("<I", off) for off in string_offsets)
+    file_size = data_start + len(data_blob)
+
+    header = bytearray(header_size)
+    header[0:8] = b"dex\n035\x00"
+    struct.pack_into("<I", header, 32, file_size)
+    struct.pack_into("<I", header, 36, header_size)
+    struct.pack_into("<I", header, 40, 0x12345678)  # ENDIAN_CONSTANT
+    struct.pack_into("<II", header, 56, len(unique_strings), string_ids_off)
+    return bytes(header) + id_table + bytes(data_blob)
+
+
 def build_harmless_apk_bytes(
     package_name: str,
     permissions: list[str],
     dummy_urls: list[str],
+    intent_actions: list[str] | None = None,
+    dex_strings: list[str] | None = None,
+    include_debug_cert: bool = True,
 ) -> bytes:
     """Create a 100% harmless ZIP-formatted APK sample in memory."""
-    import io
-
-    manifest = build_valid_axml(package_name, permissions)
-    # Non-executable placeholder payload simulating strings inside classes.dex
-    dex_placeholder = (
-        b"dex\n035\x00HARMLESS_HACKATHON_DEMO_SAMPLE_NOT_EXECUTABLE\x00"
-        + b"\x00".join(u.encode("ascii") for u in dummy_urls)
-        + b"\x00"
-    )
+    manifest = build_valid_axml(package_name, permissions, intent_actions=intent_actions)
+    dex_payload = build_harmless_dex_bytes(list(dummy_urls) + list(dex_strings or []))
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("AndroidManifest.xml", manifest)
-        zf.writestr("classes.dex", dex_placeholder)
+        zf.writestr("classes.dex", dex_payload)
+        if include_debug_cert:
+            zf.writestr(
+                "META-INF/CERT.RSA",
+                b"\x30\x82\x00\x38CN=Android Debug, O=Android, C=US - HARMLESS DEMO PLACEHOLDER",
+            )
         zf.writestr(
             "META-INF/DEMO_NOTICE.txt",
             "100% harmless static-analysis demo asset generated for Winter Hacks 2026.\n",
@@ -208,7 +232,7 @@ def generate_all(output_dir: pathlib.Path) -> list[pathlib.Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     created: list[pathlib.Path] = []
 
-    # 1. Classic Indian Wedding Invite .pdf.apk Scam Sample (100% harmless)
+    # 1. Realistic 2026 Indian Wedding Invite .pdf.apk Scam Sample (100% harmless)
     wedding_apk = output_dir / "Sharma_Wedding_Invite_2026.pdf.apk"
     wedding_apk.write_bytes(
         build_harmless_apk_bytes(
@@ -221,10 +245,26 @@ def generate_all(output_dir: pathlib.Path) -> list[pathlib.Path]:
                 "android.permission.READ_CONTACTS",
                 "android.permission.RECEIVE_BOOT_COMPLETED",
             ],
-            dummy_urls=[
-                "http://otp-sync.sharma-wedding-card.example/api/v1/collect",
-                "http://198.51.100.42:8080/gate",
+            intent_actions=[
+                "android.provider.Telephony.SMS_RECEIVED",
+                "android.app.action.DEVICE_ADMIN_ENABLED",
             ],
+            dummy_urls=[
+                "https://api.telegram.org/bot000000000:DEMO_PLACEHOLDER_TOKEN/sendMessage",
+                "http://otp-sync.sharma-wedding-card.example/api/v1/collect",
+            ],
+            dex_strings=[
+                "Landroid/telephony/SmsManager;",
+                "sendTextMessage",
+                "createFromPdu",
+                "performGlobalAction",
+                "AccessibilityNodeInfo",
+                "com.phonepe.app",
+                "com.google.android.apps.nbu.paisa.user",
+                "net.one97.paytm",
+                "com.sbi.lotusintouch",
+            ],
+            include_debug_cert=True,
         )
     )
     created.append(wedding_apk)
@@ -241,9 +281,18 @@ def generate_all(output_dir: pathlib.Path) -> list[pathlib.Path]:
                 "android.permission.SYSTEM_ALERT_WINDOW",
                 "android.permission.REQUEST_INSTALL_PACKAGES",
             ],
+            intent_actions=["android.provider.Telephony.SMS_RECEIVED"],
             dummy_urls=[
+                "https://festive-otp-drop-demo.firebaseio.com/otps.json",
                 "http://claim-gift-2027.example/upi/forward",
             ],
+            dex_strings=[
+                "SmsManager",
+                "content://sms/inbox",
+                "DexClassLoader",
+                "in.org.npci.upiapp",
+            ],
+            include_debug_cert=False,
         )
     )
     created.append(festive_apk)

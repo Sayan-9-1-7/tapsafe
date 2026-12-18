@@ -17,6 +17,16 @@ import zipfile
 from typing import Any
 
 from core.axml_parser import extract_urls_and_ips_from_dex, parse_axml_manifest
+from core.dex_and_cert_parser import analyze_dex_payload, inspect_apk_signer
+
+PDF_ACTIVE_JS_RE = re.compile(
+    rb"/S\s*/JavaScript\b.{0,240}(?:/JS\s*[\(<]|/OpenAction\b)|/JS\s*\([^)]{3,}",
+    re.DOTALL,
+)
+PDF_ACTIVE_LAUNCH_RE = re.compile(
+    rb"/S\s*/Launch\b.{0,200}/F\s*[\(<]",
+    re.DOTALL,
+)
 
 MAX_MANIFEST_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_DEX_SCAN_BYTES = 2 * 1024 * 1024  # 2 MB
@@ -357,8 +367,19 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
     valid_axml = False
     permissions: list[str] = []
     permission_details: list[dict[str, Any]] = []
+    intent_actions: list[str] = []
     extracted_urls: list[str] = []
     dex_count = 0
+    dex_analysis: dict[str, Any] = {
+        "valid_dex_header": False,
+        "dex_version": "",
+        "dex_string_count": 0,
+        "api_hits": [],
+        "targeted_upi_apps": [],
+        "telegram_bots": [],
+        "firebase_dbs": [],
+    }
+    signer_info: dict[str, Any] | None = None
 
     # 1. Double-extension check (e.g., Wedding_Invite.pdf.apk)
     if DOUBLE_EXT_RE.search(clean_name):
@@ -451,8 +472,53 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
                         valid_axml = axml_info["valid_axml"]
                         package_name = axml_info["package_name"]
                         permissions = axml_info["permissions"]
+                        intent_actions = axml_info.get("intent_actions", [])
 
-                    # Scan classes*.dex bytes (capped at 2 MB total) for hardcoded URLs/IPs
+                        if "android.provider.Telephony.SMS_RECEIVED" in intent_actions:
+                            score += 18
+                            flags.append(
+                                {
+                                    "code": "SMS_RECEIVED_HIJACK",
+                                    "severity": "critical",
+                                    "title": "Hidden Incoming SMS Broadcast Receiver",
+                                    "detail": "Registers Telephony.SMS_RECEIVED to intercept bank/UPI OTPs in the background.",
+                                }
+                            )
+                        if "android.app.action.DEVICE_ADMIN_ENABLED" in intent_actions:
+                            score += 18
+                            flags.append(
+                                {
+                                    "code": "DEVICE_ADMIN_LOCK",
+                                    "severity": "critical",
+                                    "title": "Anti-Uninstall Device Admin Receiver",
+                                    "detail": "Requests Device Admin control, which scammers use to block victims from uninstalling the app.",
+                                }
+                            )
+
+                    # Inspect APK Signing Certificate (META-INF/*.RSA / .DSA / .EC)
+                    signer_info = inspect_apk_signer(zf)
+                    if not signer_info["signed"]:
+                        score += 15
+                        flags.append(
+                            {
+                                "code": "UNSIGNED_APK",
+                                "severity": "high",
+                                "title": "Unsigned Android Package",
+                                "detail": signer_info["summary"],
+                            }
+                        )
+                    elif signer_info["is_debug_or_suspicious"]:
+                        score += 15
+                        flags.append(
+                            {
+                                "code": "DEBUG_SIGNED_APK",
+                                "severity": "high",
+                                "title": "Debug / Self-Signed Placeholder Certificate",
+                                "detail": signer_info["summary"],
+                            }
+                        )
+
+                    # Scan classes*.dex bytes (capped at 2 MB total) using binary DEX parser + URL extractor
                     remaining = MAX_DEX_SCAN_BYTES
                     dex_chunks: list[bytes] = []
                     for d_info in dex_infos:
@@ -463,7 +529,50 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
                         dex_chunks.append(chunk)
                         remaining -= len(chunk)
                     if dex_chunks:
-                        extracted_urls = extract_urls_and_ips_from_dex(b"\n".join(dex_chunks))
+                        primary_dex = dex_chunks[0]
+                        all_dex_bytes = b"\n".join(dex_chunks)
+                        dex_analysis = analyze_dex_payload(primary_dex)
+                        extracted_urls = extract_urls_and_ips_from_dex(all_dex_bytes)
+
+                        if dex_analysis["telegram_bots"]:
+                            score += 28
+                            flags.append(
+                                {
+                                    "code": "TELEGRAM_BOT_EXFIL",
+                                    "severity": "critical",
+                                    "title": "Telegram Bot OTP Exfiltration Channel Detected",
+                                    "detail": (
+                                        "Hardcodes api.telegram.org/bot... — the #1 exfiltration method used by "
+                                        "Indian wedding-invite APK scams to steal bank OTPs silently."
+                                    ),
+                                }
+                            )
+                        if dex_analysis["firebase_dbs"]:
+                            score += 16
+                            flags.append(
+                                {
+                                    "code": "FIREBASE_EXFIL_DB",
+                                    "severity": "high",
+                                    "title": "External Firebase Database Endpoint Found",
+                                    "detail": f"Connects to external Firebase DB ({dex_analysis['firebase_dbs'][0]}).",
+                                }
+                            )
+                        if dex_analysis["targeted_upi_apps"]:
+                            score += 22
+                            targets_str = ", ".join(dex_analysis["targeted_upi_apps"])
+                            flags.append(
+                                {
+                                    "code": "INDIAN_UPI_APP_TARGETING",
+                                    "severity": "critical",
+                                    "title": f"Directly Targets Indian UPI Apps ({targets_str})",
+                                    "detail": (
+                                        f"Hardcodes package names for {targets_str} inside classes.dex — "
+                                        "a wedding card has zero reason to inspect banking/UPI apps."
+                                    ),
+                                }
+                            )
+                        for api_hit in dex_analysis["api_hits"][:4]:
+                            score += min(api_hit["weight"], 12)
                         if extracted_urls:
                             score += 15
                             flags.append(
@@ -550,17 +659,22 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
             }
         )
 
-    # 5. Genuine PDF verification (sanity check for embedded JS actions)
+    # 5. Genuine PDF verification (strict executable action-dictionary check, zero false positives on prose)
     if magic_type == "PDF":
         detected_type = "PDF"
-        if b"/JavaScript" in file_bytes or b"/Launch" in file_bytes:
+        has_active_js = bool(PDF_ACTIVE_JS_RE.search(file_bytes))
+        has_active_launch = bool(PDF_ACTIVE_LAUNCH_RE.search(file_bytes))
+        if has_active_js or has_active_launch:
             score += 45
             flags.append(
                 {
                     "code": "PDF_EMBEDDED_SCRIPT",
                     "severity": "high",
-                    "title": "Hidden Script Inside PDF",
-                    "detail": "This PDF contains embedded JavaScript or Launch actions, which normal wedding cards never need.",
+                    "title": "Active Executable Action Inside PDF",
+                    "detail": (
+                        "Contains an executable PDF /S /JavaScript or /S /Launch action dictionary, "
+                        "which normal invitations and study documents never require."
+                    ),
                 }
             )
         else:
@@ -569,7 +683,7 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
                     "code": "VERIFIED_PDF_HEADER",
                     "severity": "safe",
                     "title": "Genuine PDF Structure Verified",
-                    "detail": "Starts with valid %PDF- magic bytes and contains no hidden Android app installer or embedded scripts.",
+                    "detail": "Starts with valid %PDF- magic bytes and contains no hidden Android app installer or executable PDF actions.",
                 }
             )
 
@@ -601,6 +715,9 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
         "verdict": verdict,
         "permissions": permissions,
         "permission_details": permission_details,
+        "intent_actions": intent_actions,
+        "dex_analysis": dex_analysis,
+        "signer_info": signer_info,
         "extracted_urls": extracted_urls,
         "flags": flags,
         "attack_chains": attack_chains,

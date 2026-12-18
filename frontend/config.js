@@ -9,6 +9,6 @@
 window.TAPSAFE_CONFIG = {
   APP_NAME: "TapSafe",
   TAGLINE: "Dissect fake festive WhatsApp invites in the cloud before your parents tap Install.",
-  API_BASE_URL: "",
+  API_BASE_URL: "https://k17aq96s40.execute-api.ap-south-1.amazonaws.com",
   REGION_LABEL: "AWS ap-south-1 (Mumbai)",
 };
