@@ -176,5 +176,17 @@ class TestUrlAnalyzer(unittest.TestCase):
         self.assertEqual(report["risk_score"], 0)
 
 
+class TestFrontendIntegrity(unittest.TestCase):
+    def test_all_js_dom_ids_exist_in_html(self) -> None:
+        import re
+
+        html = (ROOT / "frontend" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "frontend" / "app.js").read_text(encoding="utf-8")
+        html_ids = set(re.findall(r'id="([^"]+)"', html))
+        js_ids = set(re.findall(r'\$\("([^"]+)"\)', js))
+        missing = js_ids - html_ids
+        self.assertEqual(missing, set(), f"Missing HTML IDs referenced by app.js: {missing}")
+
+
 if __name__ == "__main__":
     unittest.main()
