@@ -59,7 +59,7 @@ Resources:
               - HEAD
             AllowedOrigins:
               - "*"
-            ExposeHeaders:
+            ExposedHeaders:
               - ETag
             MaxAge: 3000
       LifecycleConfiguration:
