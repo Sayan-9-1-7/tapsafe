@@ -1,0 +1,2 @@
+# Zero third-party pip dependencies!
+# Pure Python 3.12 standard library + AWS Lambda built-in boto3 runtime.
