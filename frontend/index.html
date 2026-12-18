@@ -3,27 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TapSafe — Cloud Static Forensic Sandbox</title>
+  <title>TapSafe — Check WhatsApp Invites &amp; Links Safely</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Clean Top Navigation Bar -->
+  <!-- Clean Consumer Top Bar -->
   <header class="navbar">
     <div class="nav-inner">
       <div class="brand" id="brand-home" role="button" tabindex="0">
         <div class="brand-icon">🛡️</div>
         <div class="brand-text">
           <span class="brand-name" id="app-name">TapSafe</span>
-          <span class="brand-live"><span class="live-dot"></span><span id="cloud-badge">AWS Mumbai</span></span>
+          <span class="brand-live"><span class="live-dot"></span><span>Safe Online Check • Auto-deletes in 24h</span></span>
         </div>
       </div>
 
       <nav class="nav-links" aria-label="Main navigation">
-        <button class="nav-btn active" data-view="scanner">Scanner</button>
+        <button class="nav-btn active" data-view="scanner">Check File or Link</button>
         <button class="nav-btn" data-view="radar">
-          Live Radar <span class="nav-count" id="nav-radar-count">0</span>
+          Recent Scams <span class="nav-count" id="nav-radar-count">0</span>
         </button>
-        <button class="nav-btn" data-view="architecture">How AWS Works</button>
       </nav>
     </div>
   </header>
@@ -32,17 +31,17 @@
     <!-- ==================== VIEW 1: SCANNER ==================== -->
     <section class="view active" id="view-scanner">
       <div class="hero-compact">
-        <h1>Inspect festive WhatsApp invites safely in the cloud.</h1>
+        <h1>Check suspicious WhatsApp invites before tapping Install.</h1>
         <p id="app-tagline">
-          Dissect suspicious <code>.apk</code> files and links in an isolated AWS quarantine before your parents tap Install.
+          Received a wedding card, gift file, or bank link on WhatsApp? Check it safely online first — we tell you in simple English, Hindi, or Bengali if it’s a scam.
         </p>
       </div>
 
       <!-- Focused Scanner Card -->
       <div class="card scanner-card">
         <div class="segmented" role="tablist">
-          <button class="seg-btn active" data-input-tab="file">Upload File (.apk / .pdf)</button>
-          <button class="seg-btn" data-input-tab="url">Paste WhatsApp Link / Message</button>
+          <button class="seg-btn active" data-input-tab="file">Check a File</button>
+          <button class="seg-btn" data-input-tab="url">Check a Link or Message</button>
         </div>
 
         <!-- File Input Panel -->
@@ -50,20 +49,20 @@
           <div class="dropzone" id="dropzone" tabindex="0">
             <input type="file" id="file-input" hidden />
             <div class="drop-circle">📦</div>
-            <div class="drop-heading">Drop a file here, or <span>browse device</span></div>
-            <div class="drop-hint">Zero code execution • Auto-deleted from S3 in 24h • Max 15 MB</div>
+            <div class="drop-heading">Drop a file here, or <span>choose from device</span></div>
+            <div class="drop-hint">Checked safely online without opening • Deleted automatically after 24 hours</div>
           </div>
 
           <p class="calm-tip">
-            <strong>Safe on Android:</strong> Selecting a file from <em>WhatsApp Documents</em> or <em>Downloads</em> cannot infect your phone — harm only happens if you tap <strong>Install</strong>.
+            <strong>Safe on Android:</strong> Picking a file from <em>WhatsApp Documents</em> or <em>Downloads</em> cannot harm your phone — danger only happens if you tap <strong>Install</strong>.
           </p>
 
           <div class="demo-row">
-            <span class="demo-caption">Test with harmless synthetic demos:</span>
+            <span class="demo-caption">Or try a safe sample right now:</span>
             <div class="demo-chips">
-              <button class="chip danger" data-demo="Sharma_Wedding_Invite_2026.pdf.apk">🎭 Fake Wedding Invite (.pdf.apk)</button>
-              <button class="chip warn" data-demo="NewYear_Cashback_Gift_2027.apk">🎁 Fake New Year Gift (.apk)</button>
-              <button class="chip safe" data-demo="Genuine_Wedding_Card.pdf">✅ Genuine Wedding Card (.pdf)</button>
+              <button class="chip danger" data-demo="Sharma_Wedding_Invite_2026.pdf.apk">🎭 Fake Wedding Invite</button>
+              <button class="chip warn" data-demo="NewYear_Cashback_Gift_2027.apk">🎁 Fake New Year Gift</button>
+              <button class="chip safe" data-demo="Genuine_Wedding_Card.pdf">✅ Real Wedding Card (PDF)</button>
             </div>
           </div>
         </div>
@@ -73,62 +72,60 @@
           <textarea
             id="url-input"
             rows="4"
-            placeholder="Paste any forwarded WhatsApp message or link (e.g., http://sharma-wedding.xyz/invite.pdf.apk)..."
+            placeholder="Paste any suspicious WhatsApp message or website link here..."
           ></textarea>
           <div class="url-bar">
-            <button class="btn btn-primary" id="btn-scan-url">Analyze Link</button>
+            <button class="btn btn-primary" id="btn-scan-url">Check Link</button>
             <button class="btn btn-subtle" id="btn-demo-url">Try Scam Link</button>
             <button class="btn btn-subtle" id="btn-demo-safe-url">Try Official Safe Link</button>
           </div>
         </div>
 
-        <!-- Progress Bar -->
+        <!-- Calm Progress Indicator -->
         <div class="progress-panel hidden" id="progress-box">
           <div class="spinner"></div>
           <div>
-            <div class="progress-title" id="progress-title">Starting cloud quarantine scan…</div>
-            <div class="progress-sub" id="progress-sub">Issuing locked S3 pre-signed upload URL</div>
+            <div class="progress-title" id="progress-title">Checking safely online…</div>
+            <div class="progress-sub" id="progress-sub">Please wait a few seconds</div>
           </div>
         </div>
 
         <div class="error-banner hidden" id="error-box"></div>
       </div>
 
-      <!-- ==================== CLEAN TABBED RESULT CARD ==================== -->
+      <!-- ==================== CLEAN HUMAN-FIRST RESULT CARD ==================== -->
       <div class="card result-card hidden" id="result-card">
         <!-- Verdict Header -->
         <div class="verdict-top" id="verdict-banner">
           <div class="verdict-info">
             <div class="verdict-badges">
               <span class="pill-verdict" id="verdict-pill">DANGER</span>
-              <span class="pill-wave" id="wave-pill">Seen 1× in DynamoDB</span>
+              <span class="pill-wave" id="wave-pill">Checked 1× recently</span>
             </div>
-            <h2 id="verdict-headline">STOP! Dangerous Scam Detected</h2>
+            <h2 id="verdict-headline">STOP! Do Not Install This File</h2>
             <p class="verdict-sub" id="verdict-meta"></p>
           </div>
 
           <div class="score-box">
             <div class="score-value" id="score-num">0</div>
-            <div class="score-label">RISK / 100</div>
+            <div class="score-label">DANGER / 100</div>
           </div>
         </div>
 
-        <!-- Highlight Chips (UPI Targets / Telegram C2 / Debug Cert / Disguise) -->
+        <!-- Plain-Language Red-Flag Highlights -->
         <div class="highlight-strip hidden" id="highlight-strip"></div>
 
-        <!-- Result Sub-Navigation (Shows 1 clean focused tab at a time!) -->
+        <!-- Just 3 Simple Everyday Tabs -->
         <div class="result-tabs" role="tablist">
-          <button class="rtab active" data-rtab="summary">🗣️ Summary &amp; Voice</button>
-          <button class="rtab" data-rtab="chain" id="rtab-chain-btn">⛓️ UPI Theft Chain</button>
-          <button class="rtab" data-rtab="forensics">🔬 Deep Forensics</button>
-          <button class="rtab" data-rtab="whatsapp">📲 WhatsApp Card</button>
-          <button class="rtab" data-rtab="report">🚨 1930 Report Kit</button>
+          <button class="rtab active" data-rtab="summary">🗣️ Warning &amp; Voice</button>
+          <button class="rtab" data-rtab="whatsapp">📲 Share on WhatsApp</button>
+          <button class="rtab" data-rtab="report">🚨 Emergency Help (1930)</button>
         </div>
 
-        <!-- Result Tab 1: Parent-Friendly Summary + Voice -->
+        <!-- Tab 1: Plain Warning + Voice + Simple 3 Steps -->
         <div class="rpanel active" id="rpanel-summary">
           <div class="rpanel-head">
-            <h3>Elder-Friendly Warning</h3>
+            <h3>What You Need To Know</h3>
             <div class="lang-pills">
               <button class="lang-btn active" data-lang="en">English</button>
               <button class="lang-btn" data-lang="hi">हिंदी</button>
@@ -139,101 +136,95 @@
           <div class="summary-callout" id="summary-text"></div>
 
           <div class="voice-bar">
-            <button class="btn btn-dark" id="btn-play-voice">🔊 Play Voice Alert</button>
+            <button class="btn btn-dark" id="btn-play-voice">🔊 Listen to Warning</button>
             <audio id="polly-audio" controls class="hidden"></audio>
-            <span class="voice-meta" id="voice-source">Amazon Polly (Hindi &amp; Indian English)</span>
+            <span class="voice-meta" id="voice-source">Tap Listen so parents can hear the alert aloud</span>
           </div>
 
-          <div class="quick-actions-row">
-            <button class="btn btn-whatsapp" id="btn-jump-wa">📲 Open Family WhatsApp Warning Card</button>
-            <button class="btn btn-subtle" id="btn-jump-forensics">🔬 Inspect Technical DEX &amp; AXML Forensics</button>
+          <!-- Plain 3-Step Scam Story (only shown if dangerous/suspicious) -->
+          <div class="chain-wrap hidden" id="chain-wrap">
+            <h4>How this scam tries to steal money:</h4>
+            <div class="chain-flow" id="chain-grid"></div>
           </div>
+
+          <!-- Subtle Collapsed Technical Report (For Security Analysts & Judges) -->
+          <details class="tech-drawer" id="tech-drawer">
+            <summary>View Technical Security Report (For Analysts &amp; Developers)</summary>
+            <div class="tech-body">
+              <div class="meta-grid" id="forensic-meta"></div>
+
+              <div class="f-block hidden" id="upi-targets-block">
+                <h4>Targeted Indian UPI &amp; Banking Apps (in classes.dex)</h4>
+                <div class="tag-cloud" id="upi-targets-list"></div>
+              </div>
+
+              <div class="f-block hidden" id="dex-apis-block">
+                <h4>Dalvik DEX Spyware APIs &amp; Exfiltration Channels</h4>
+                <div class="item-stack" id="dex-apis-list"></div>
+              </div>
+
+              <div class="f-block hidden" id="signer-block">
+                <h4>APK Signing Certificate (META-INF)</h4>
+                <div class="info-row" id="signer-detail"></div>
+              </div>
+
+              <div class="f-block hidden" id="intents-block">
+                <h4>Hidden Broadcast Receivers (Binary AXML)</h4>
+                <div class="tag-cloud" id="intents-list"></div>
+              </div>
+
+              <div class="f-block hidden" id="perms-block">
+                <h4>Declared Android Permissions</h4>
+                <div class="item-stack" id="perm-list"></div>
+              </div>
+
+              <div class="f-block hidden" id="urls-block">
+                <h4>Hardcoded External Servers / URLs</h4>
+                <ul class="mono-list" id="url-list"></ul>
+              </div>
+
+              <div class="f-block">
+                <h4>Detection Rules Triggered</h4>
+                <div class="item-stack" id="flag-list"></div>
+              </div>
+            </div>
+          </details>
         </div>
 
-        <!-- Result Tab 2: Visual 3-Step UPI Theft Chain -->
-        <div class="rpanel" id="rpanel-chain">
-          <h3>How This Scam Steals Money</h3>
-          <p class="rpanel-sub">Plain-English breakdown of how the disguised file or link hijacks bank accounts.</p>
-          <div class="chain-flow" id="chain-grid"></div>
-        </div>
-
-        <!-- Result Tab 3: Deep Cloud Forensics (For Engineers & Judges) -->
-        <div class="rpanel" id="rpanel-forensics">
-          <h3>Static Cloud Forensic Report</h3>
-          <p class="rpanel-sub">Parsed in-memory inside AWS Lambda with zero third-party dependencies and zero code execution.</p>
-
-          <div class="meta-grid" id="forensic-meta"></div>
-
-          <div class="f-block hidden" id="upi-targets-block">
-            <h4>Targeted Indian UPI &amp; Banking Apps (Found in classes.dex)</h4>
-            <div class="tag-cloud" id="upi-targets-list"></div>
-          </div>
-
-          <div class="f-block hidden" id="dex-apis-block">
-            <h4>Dalvik DEX Binary Spyware APIs &amp; Exfiltration Channels</h4>
-            <div class="item-stack" id="dex-apis-list"></div>
-          </div>
-
-          <div class="f-block hidden" id="signer-block">
-            <h4>APK Signing Certificate (META-INF)</h4>
-            <div class="info-row" id="signer-detail"></div>
-          </div>
-
-          <div class="f-block hidden" id="intents-block">
-            <h4>Hidden Android Broadcast Receivers (Binary AXML)</h4>
-            <div class="tag-cloud" id="intents-list"></div>
-          </div>
-
-          <div class="f-block hidden" id="perms-block">
-            <h4>Declared Android Permissions (Sorted by Risk)</h4>
-            <div class="item-stack" id="perm-list"></div>
-          </div>
-
-          <div class="f-block hidden" id="urls-block">
-            <h4>Hardcoded External Servers / URLs</h4>
-            <ul class="mono-list" id="url-list"></ul>
-          </div>
-
-          <div class="f-block">
-            <h4>All Triggered Detection Rules</h4>
-            <div class="item-stack" id="flag-list"></div>
-          </div>
-        </div>
-
-        <!-- Result Tab 4: Downloadable Family WhatsApp Card -->
+        <!-- Tab 2: Family WhatsApp Warning Card -->
         <div class="rpanel" id="rpanel-whatsapp">
           <h3>Warn Your Family WhatsApp Group</h3>
-          <p class="rpanel-sub">Bilingual alert card generated directly in your browser — download PNG or copy ready-to-forward text.</p>
+          <p class="rpanel-sub">Download this ready-made warning image or copy the alert text to protect parents and relatives.</p>
           <div class="share-row">
-            <button class="btn btn-whatsapp" id="btn-download-card">⬇️ Download Card (PNG)</button>
-            <button class="btn btn-subtle" id="btn-copy-wa">📋 Copy WhatsApp Text</button>
+            <button class="btn btn-whatsapp" id="btn-download-card">⬇️ Download Warning Image (PNG)</button>
+            <button class="btn btn-subtle" id="btn-copy-wa">📋 Copy Alert Text</button>
           </div>
           <canvas id="wa-canvas" width="900" height="540" class="wa-canvas"></canvas>
         </div>
 
-        <!-- Result Tab 5: 1930 / Sanchar Saathi Emergency Kit -->
+        <!-- Tab 3: Emergency Help (1930 / Chakshu) -->
         <div class="rpanel" id="rpanel-report">
-          <h3>Emergency Response &amp; Official Reporting</h3>
+          <h3>What To Do If Someone Already Tapped It</h3>
           <ul class="steps-list" id="safety-actions"></ul>
           <div class="share-row">
             <a class="btn btn-danger-outline" href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener">
               Report on Sanchar Saathi (Chakshu) ↗
             </a>
             <a class="btn btn-subtle" href="https://cybercrime.gov.in/" target="_blank" rel="noopener">
-              National Cybercrime Portal (1930) ↗
+              National Cybercrime Helpline (1930) ↗
             </a>
-            <button class="btn btn-subtle" id="btn-copy-incident">📋 Copy Forensic Evidence</button>
+            <button class="btn btn-subtle" id="btn-copy-incident">📋 Copy Details for 1930 Report</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 2: LIVE SCAM RADAR ==================== -->
+    <!-- ==================== VIEW 2: RECENT SCAMS ==================== -->
     <section class="view" id="view-radar">
       <div class="view-header">
         <div>
-          <h2>Live Festive Scam Wave Radar</h2>
-          <p>Real-time SHA-256 threat fingerprints aggregated atomically in Amazon DynamoDB.</p>
+          <h2>Recent Scam Alerts Across India</h2>
+          <p>Fake wedding invites, gift APKs, and phishing links caught recently so families know what’s spreading.</p>
         </div>
         <button class="btn btn-subtle" id="btn-refresh-radar">↻ Refresh</button>
       </div>
@@ -241,57 +232,59 @@
       <div class="kpi-grid">
         <div class="card kpi-card">
           <div class="kpi-num" id="radar-alerts">0</div>
-          <div class="kpi-lbl">Active Threat Alerts</div>
+          <div class="kpi-lbl">Active Scam Alerts</div>
         </div>
         <div class="card kpi-card">
           <div class="kpi-num" id="radar-hits">0</div>
-          <div class="kpi-lbl">Total Campaign Detections</div>
+          <div class="kpi-lbl">Total Times Caught</div>
         </div>
       </div>
 
       <div class="card">
         <div class="radar-feed" id="radar-list">
-          <p class="muted">Loading live detections from DynamoDB…</p>
+          <p class="muted">Loading recent alerts…</p>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: HOW AWS WORKS ==================== -->
+    <!-- ==================== VIEW 3: CLOUD ARCHITECTURE (Quiet Footer Link for Judges) ==================== -->
     <section class="view" id="view-architecture">
       <div class="view-header">
         <div>
-          <h2>Zero-Execution Cloud Architecture (AWS ap-south-1)</h2>
-          <p>Why AWS is the core security boundary — untrusted binaries never run on the user’s phone or in the cloud.</p>
+          <h2>Under the Hood: Zero-Execution AWS Sandbox</h2>
+          <p>How AWS isolates untrusted files in Mumbai (<code>ap-south-1</code>) without ever executing APK code.</p>
         </div>
+        <button class="btn btn-subtle" id="btn-back-scanner">← Back to Scanner</button>
       </div>
 
       <div class="arch-grid">
         <div class="card arch-step">
           <span class="step-tag">Stage 1</span>
-          <h3>S3 Quarantine Vault</h3>
-          <p>Browser uploads suspicious files directly via a 5-minute pre-signed PUT URL into a fully private S3 bucket (Block Public Access + AES-256 + 24-hour auto-delete lifecycle).</p>
+          <h3>Private S3 Quarantine Vault</h3>
+          <p>Browser uploads untrusted files directly via a 5-minute pre-signed PUT URL into a locked S3 bucket (Block Public Access, AES-256 encryption, automatic 24-hour deletion).</p>
         </div>
         <div class="card arch-step">
           <span class="step-tag">Stage 2</span>
-          <h3>Event-Driven Lambda Dissector</h3>
-          <p>S3 <code>ObjectCreated</code> triggers a zero-dependency Python 3.12 Lambda that parses binary <code>AndroidManifest.xml</code> (AXML), Dalvik <code>classes.dex</code> string tables, and <code>META-INF</code> signer certs purely in memory.</p>
+          <h3>Event-Driven Python Lambda Dissector</h3>
+          <p>S3 <code>ObjectCreated</code> triggers a zero-dependency Python 3.12 Lambda that parses binary <code>AndroidManifest.xml</code> (AXML), Dalvik <code>classes.dex</code> string tables, and <code>META-INF</code> signer certificates strictly in memory.</p>
         </div>
         <div class="card arch-step">
           <span class="step-tag">Stage 3</span>
           <h3>Amazon Translate + Amazon Polly</h3>
-          <p>Converts forensic indicators into plain-language Hindi &amp; Bengali explanations and synthesizes spoken Hindi/English MP3 warnings stored in a private 24h S3 Audio bucket.</p>
+          <p>Translates warnings into Hindi &amp; Bengali and synthesizes spoken Hindi/Indian English MP3 alerts stored in a private 24-hour S3 Audio bucket.</p>
         </div>
         <div class="card arch-step">
           <span class="step-tag">Stage 4</span>
-          <h3>DynamoDB Single-Table Radar</h3>
-          <p>Stores scan reports (7d TTL), atomically increments SHA-256 viral wave counters (<code>ADD scan_count 1</code>), and powers the Live Festive Scam Radar (14d TTL).</p>
+          <h3>DynamoDB Single-Table Wave Tracker</h3>
+          <p>Stores scan reports (7d TTL), atomically counts recurring SHA-256 scam waves (<code>ADD scan_count 1</code>), and powers the Recent Scam Alerts feed (14d TTL).</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    WeMakeDevs × AWS Winter Hacks 2026 • Pure-Python Zero-Execution Static Forensics • All demo assets are 100% harmless synthetic files.
+    <span id="footer-brand">TapSafe</span> • Built for Indian Families •
+    <button class="footer-link" id="btn-open-arch">How our AWS Cloud Sandbox works</button>
   </footer>
 
   <script src="config.js"></script>

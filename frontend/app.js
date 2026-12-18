@@ -1,14 +1,15 @@
 /**
- * TapSafe Clean Tabbed Frontend Logic (Vanilla JS)
- * Connects directly to live AWS API Gateway (`config.js`) or local preview server.
+ * TapSafe Consumer-First Frontend Logic (Clean Vanilla JS)
+ * Human-friendly main experience, with full technical forensic report tucked inside
+ * an optional collapsible drawer for analysts and hackathon judges.
  */
 
 (function () {
   const CFG = window.TAPSAFE_CONFIG || {
     APP_NAME: "TapSafe",
-    TAGLINE: "Dissect suspicious .apk files and links in an isolated AWS quarantine before your parents tap Install.",
+    TAGLINE:
+      "Received a wedding card, gift file, or bank link on WhatsApp? Check it safely online first — we tell you in simple English, Hindi, or Bengali if it’s a scam.",
     API_BASE_URL: "",
-    REGION_LABEL: "AWS ap-south-1 (Mumbai)",
   };
 
   const API_BASE = (CFG.API_BASE_URL || "").replace(/\/$/, "");
@@ -18,11 +19,10 @@
 
   // Branding
   $("app-name").textContent = CFG.APP_NAME;
-  $("app-tagline").textContent = CFG.TAGLINE;
-  $("cloud-badge").textContent = API_BASE ? CFG.REGION_LABEL : "Local Preview";
-  document.title = `${CFG.APP_NAME} — Cloud Static Forensic Sandbox`;
+  $("footer-brand").textContent = CFG.APP_NAME;
+  document.title = `${CFG.APP_NAME} — Check WhatsApp Invites & Links Safely`;
 
-  // Top-level View Switching (Scanner | Live Radar | How AWS Works)
+  // Top-level View Switching
   function switchView(viewName) {
     document.querySelectorAll(".nav-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === viewName);
@@ -31,12 +31,15 @@
       v.classList.toggle("active", v.id === `view-${viewName}`);
     });
     if (viewName === "radar") loadRadar();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
   $("brand-home").addEventListener("click", () => switchView("scanner"));
+  $("btn-open-arch").addEventListener("click", () => switchView("architecture"));
+  $("btn-back-scanner").addEventListener("click", () => switchView("scanner"));
 
   // Input Tab Switching (File vs Link)
   document.querySelectorAll(".seg-btn").forEach((btn) => {
@@ -49,7 +52,7 @@
     });
   });
 
-  // Result Sub-Tab Switching
+  // Result Sub-Tab Switching (3 clean human tabs)
   function switchResultTab(tabName) {
     document.querySelectorAll(".rtab").forEach((b) => {
       b.classList.toggle("active", b.dataset.rtab === tabName);
@@ -62,9 +65,6 @@
   document.querySelectorAll(".rtab").forEach((btn) => {
     btn.addEventListener("click", () => switchResultTab(btn.dataset.rtab));
   });
-
-  $("btn-jump-wa").addEventListener("click", () => switchResultTab("whatsapp"));
-  $("btn-jump-forensics").addEventListener("click", () => switchResultTab("forensics"));
 
   // Dropzone
   const dropzone = $("dropzone");
@@ -99,14 +99,14 @@
     btn.addEventListener("click", async () => {
       const demoName = btn.dataset.demo;
       try {
-        showProgress("Loading harmless demo file…", demoName);
+        showProgress("Loading safe sample…", demoName);
         const resp = await fetch(`demos/${encodeURIComponent(demoName)}`);
-        if (!resp.ok) throw new Error(`Demo file not found: ${demoName}`);
+        if (!resp.ok) throw new Error(`Sample file not found: ${demoName}`);
         const blob = await resp.blob();
         await scanFile(new File([blob], demoName, { type: "application/octet-stream" }));
       } catch (err) {
         hideProgress();
-        showError(err.message || "Could not load demo sample.");
+        showError(err.message || "Could not load sample file.");
       }
     });
   });
@@ -139,7 +139,7 @@
     });
   });
 
-  // Voice Alert (Amazon Polly MP3 or browser SpeechSynthesis fallback)
+  // Voice Alert
   $("btn-play-voice").addEventListener("click", () => {
     if (!currentReport) return;
     const audioEl = $("polly-audio");
@@ -149,7 +149,7 @@
       audioEl.src = pollyUrl;
       audioEl.classList.remove("hidden");
       audioEl.play().catch(() => {});
-      $("voice-source").textContent = "Playing Amazon Polly MP3 from private S3 Audio bucket";
+      $("voice-source").textContent = "Playing voice warning aloud";
       return;
     }
 
@@ -161,17 +161,14 @@
       u.lang = currentLang === "hi" ? "hi-IN" : currentLang === "bn" ? "bn-IN" : "en-IN";
       u.rate = 0.95;
       window.speechSynthesis.speak(u);
-      $("voice-source").textContent =
-        currentLang === "bn"
-          ? "Bengali text via Amazon Translate • Voice via browser speech"
-          : "Playing via browser speech fallback";
+      $("voice-source").textContent = "Playing voice warning aloud";
     }
   });
 
   // WhatsApp Card Download & Copy
   $("btn-download-card").addEventListener("click", () => {
     const link = document.createElement("a");
-    link.download = `${CFG.APP_NAME}_Family_Alert.png`;
+    link.download = `${CFG.APP_NAME}_Family_Warning.png`;
     link.href = $("wa-canvas").toDataURL("image/png");
     link.click();
   });
@@ -183,7 +180,7 @@
     const msg = [
       `${emoji} *${CFG.APP_NAME} FAMILY SAFETY ALERT*`,
       `File/Link: ${currentReport.filename}`,
-      `Verdict: *${currentReport.verdict} (${currentReport.risk_score}/100)*`,
+      `Result: *${currentReport.verdict} (${currentReport.risk_score}/100)*`,
       "",
       currentReport.summary_en,
       hiText ? `\nहिंदी चेतावनी: ${hiText}` : "",
@@ -197,19 +194,19 @@
     if (!currentReport) return;
     const dex = currentReport.dex_analysis || {};
     const evidence = [
-      `Cyber Fraud Forensic Evidence (${CFG.APP_NAME})`,
-      `Target: ${currentReport.filename}`,
-      `Verdict: ${currentReport.verdict} (${currentReport.risk_score}/100)`,
-      `SHA-256: ${currentReport.sha256}`,
-      currentReport.package_name ? `Package/Host: ${currentReport.package_name}` : "",
+      `Suspected Cyber Fraud Report (${CFG.APP_NAME})`,
+      `File/Link: ${currentReport.filename}`,
+      `Risk Score: ${currentReport.verdict} (${currentReport.risk_score}/100)`,
+      `SHA-256 Fingerprint: ${currentReport.sha256}`,
+      currentReport.package_name ? `Package/Domain: ${currentReport.package_name}` : "",
       (dex.targeted_upi_apps || []).length ? `Targeted UPI Apps: ${dex.targeted_upi_apps.join(", ")}` : "",
       (dex.telegram_bots || []).length ? `Telegram Bot C2: ${dex.telegram_bots.join(", ")}` : "",
       (currentReport.permissions || []).length ? `Permissions: ${currentReport.permissions.join(", ")}` : "",
-      (currentReport.extracted_urls || []).length ? `Extracted URLs: ${currentReport.extracted_urls.join(", ")}` : "",
+      (currentReport.extracted_urls || []).length ? `Extracted Links: ${currentReport.extracted_urls.join(", ")}` : "",
     ]
       .filter(Boolean)
       .join("\n");
-    copyText(evidence, $("btn-copy-incident"), "✅ Evidence Copied!");
+    copyText(evidence, $("btn-copy-incident"), "✅ Details Copied!");
   });
 
   $("btn-refresh-radar").addEventListener("click", loadRadar);
@@ -218,10 +215,10 @@
   async function scanFile(file) {
     hideError();
     if (file.size > 15 * 1024 * 1024) {
-      return showError("File exceeds the 15 MB cloud quarantine limit.");
+      return showError("File is larger than 15 MB.");
     }
     try {
-      showProgress("Step 1/3: Issuing S3 Quarantine upload pass…", file.name);
+      showProgress("Checking your file safely online…", `Preparing secure check for ${file.name}`);
       let presignResp;
       try {
         presignResp = await fetch(`${API_BASE}/api/presign`, {
@@ -230,12 +227,12 @@
           body: JSON.stringify({ filename: file.name, size_bytes: file.size }),
         });
       } catch (e) {
-        throw new Error(`Could not reach AWS API Gateway (/api/presign): ${e.message}`);
+        throw new Error(`Could not connect to server: ${e.message}`);
       }
       const presign = await presignResp.json();
-      if (!presignResp.ok) throw new Error(presign.error || "Failed to request S3 upload URL.");
+      if (!presignResp.ok) throw new Error(presign.error || "Could not start file check.");
 
-      showProgress("Step 2/3: Uploading to locked S3 Quarantine (24h TTL)…", "Untrusted file is never executed.");
+      showProgress("Uploading to secure cloud quarantine…", "Your phone or PC never runs this file.");
       let putResp;
       try {
         putResp = await fetch(presign.upload_url, {
@@ -244,21 +241,18 @@
           body: file,
         });
       } catch (e) {
-        throw new Error(`S3 Quarantine upload blocked (CORS/Network): ${e.message}`);
+        throw new Error(`Secure upload interrupted: ${e.message}`);
       }
-      if (!putResp.ok) throw new Error(`Failed to upload file to S3 Quarantine (HTTP ${putResp.status}).`);
+      if (!putResp.ok) throw new Error(`Upload failed (HTTP ${putResp.status}).`);
 
-      showProgress(
-        "Step 3/3: Dissecting binary AXML & Dalvik DEX in AWS Lambda…",
-        "Running static forensics + Amazon Translate + Amazon Polly"
-      );
+      showProgress("Inspecting inside the file safely…", "Checking for fake extensions, hidden OTP theft & preparing voice warning");
       const report = await pollScanResult(presign.scan_id);
       hideProgress();
       renderReport(report);
       loadRadar();
     } catch (err) {
       hideProgress();
-      showError(err.message || "Cloud scan failed.");
+      showError(err.message || "Something went wrong while checking this file.");
     }
   }
 
@@ -268,30 +262,30 @@
       if (resp.ok) {
         const data = await resp.json();
         if (data.status === "COMPLETED") return data;
-        if (data.status === "FAILED") throw new Error(data.error || "Dissector reported failure.");
+        if (data.status === "FAILED") throw new Error(data.error || "File inspection failed.");
       }
       await new Promise((r) => setTimeout(r, 1500));
     }
-    throw new Error("Timed out waiting for AWS Lambda dissector.");
+    throw new Error("Check took too long. Please try again.");
   }
 
   async function scanUrl(text) {
     hideError();
     try {
-      showProgress("Scanning link & message in AWS Lambda…", "Checking spoofed domains, RDAP age, URLhaus + Translate/Polly");
+      showProgress("Checking link & message safely…", "Inspecting for fake websites, brand spoofing & malware links");
       const resp = await fetch(`${API_BASE}/api/scan-url`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
       const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || "URL scan failed.");
+      if (!resp.ok) throw new Error(data.error || "Could not check link.");
       hideProgress();
       renderReport(data);
       loadRadar();
     } catch (err) {
       hideProgress();
-      showError(err.message || "Failed to analyze link.");
+      showError(err.message || "Could not check link.");
     }
   }
 
@@ -306,7 +300,7 @@
 
       const items = data.items || [];
       if (!items.length) {
-        $("radar-list").innerHTML = `<p class="muted">No active scam waves recorded yet. Scan a demo scam invite to see DynamoDB tracking live.</p>`;
+        $("radar-list").innerHTML = `<p class="muted">No scam alerts recorded yet. Try scanning one of the sample invites!</p>`;
         return;
       }
 
@@ -317,7 +311,7 @@
             <div>
               <div class="radar-name">${escapeHtml(it.filename)}</div>
               <div class="radar-meta">
-                Theme: ${escapeHtml((it.lure_category || "").replace(/_/g, " "))} • SHA-256: <code>${escapeHtml(it.sha256_prefix || "")}</code> • Seen <strong>${escapeHtml(it.scan_count || 1)}×</strong>
+                Category: ${escapeHtml((it.lure_category || "general").replace(/_/g, " "))} • Caught <strong>${escapeHtml(it.scan_count || 1)}×</strong>
               </div>
             </div>
             <span class="sev sev-${it.verdict === "DANGER" ? "critical" : "medium"}">${escapeHtml(it.risk_score)}/100</span>
@@ -325,7 +319,7 @@
         )
         .join("");
     } catch {
-      $("radar-list").innerHTML = `<p class="muted">Could not reach Live Radar endpoint.</p>`;
+      $("radar-list").innerHTML = `<p class="muted">Recent alerts are temporarily unavailable.</p>`;
     }
   }
 
@@ -336,35 +330,38 @@
 
     const card = $("result-card");
     card.classList.remove("hidden");
+    $("tech-drawer").open = false; // Keep technical details cleanly collapsed by default!
     switchResultTab("summary");
 
     const banner = $("verdict-banner");
     banner.className = `verdict-top ${report.verdict}`;
-    $("verdict-pill").textContent = report.verdict;
+    $("verdict-pill").textContent = report.verdict === "DANGER" ? "SCAM ALERT" : report.verdict === "SUSPICIOUS" ? "BE CAREFUL" : "SAFE";
     $("score-num").textContent = report.risk_score ?? 0;
-    $("wave-pill").textContent = `Seen ${report.campaign_hits || 1}× in DynamoDB`;
+    const hits = report.campaign_hits || 1;
+    $("wave-pill").textContent =
+      report.verdict === "SAFE"
+        ? `Checked ${hits}×`
+        : `Reported ${hits}× across India`;
 
     const titles = {
-      DANGER: "STOP! Dangerous Scam — Do NOT Install",
-      SUSPICIOUS: "Caution — Verify Before Opening",
-      SAFE: "Verified Safe — No Hidden Spyware Found",
+      DANGER: "STOP! Do Not Install or Open This",
+      SUSPICIOUS: "Be Careful — Confirm With the Sender First",
+      SAFE: "Looks Safe — No Hidden Scam App Found",
     };
     $("verdict-headline").textContent = titles[report.verdict] || report.verdict;
-    $("verdict-meta").textContent = `${report.filename} • ${report.detected_type} • SHA-256: ${(report.sha256 || "").slice(0, 16)}…`;
+    $("verdict-meta").textContent = `${report.filename}`;
 
-    // High-signal highlights strip
+    // Plain-English Highlight Chips
     const dex = report.dex_analysis || {};
     const highlights = [];
-    if (report.is_disguised) highlights.push({ text: "🎭 Disguised File Extension / Spoof", cls: "" });
-    if ((dex.telegram_bots || []).length) highlights.push({ text: "✈️ Telegram Bot OTP Exfiltration", cls: "" });
+    if (report.is_disguised) highlights.push({ text: "🎭 Pretends to be a document, actually an app", cls: "" });
+    if ((dex.telegram_bots || []).length) highlights.push({ text: "✈️ Secretly sends your OTPs to scammers on Telegram", cls: "" });
     if ((dex.targeted_upi_apps || []).length)
       highlights.push({ text: `💳 Targets ${dex.targeted_upi_apps.slice(0, 3).join(", ")}`, cls: "" });
     if ((report.intent_actions || []).includes("android.provider.Telephony.SMS_RECEIVED"))
-      highlights.push({ text: "📩 SMS OTP Hijack Receiver", cls: "" });
+      highlights.push({ text: "📩 Intercepts bank SMS OTPs", cls: "" });
     if ((report.intent_actions || []).includes("android.app.action.DEVICE_ADMIN_ENABLED"))
-      highlights.push({ text: "🔒 Anti-Uninstall Device Admin", cls: "" });
-    if (report.signer_info && report.signer_info.is_debug_or_suspicious)
-      highlights.push({ text: "🔑 Debug / Unsigned APK Cert", cls: "warn" });
+      highlights.push({ text: "🔒 Tries to block uninstalling", cls: "" });
 
     if (highlights.length) {
       $("highlight-strip").classList.remove("hidden");
@@ -377,28 +374,28 @@
 
     updateLanguageView();
 
-    // Tab 2: 3-Step Theft Chain
+    // Plain 3-Step Scam Story inside Tab 1
     const chains = report.attack_chains || [];
-    $("rtab-chain-btn").classList.toggle("hidden", chains.length === 0);
+    $("chain-wrap").classList.toggle("hidden", chains.length === 0);
     $("chain-grid").innerHTML = chains
       .map(
         (c) => `
         <div class="chain-card">
-          <div class="chain-num">Step ${escapeHtml(c.step)} • ${escapeHtml(c.stage)}</div>
+          <div class="chain-num">Step ${escapeHtml(c.step)}</div>
           <h4>${escapeHtml(c.title)}</h4>
           <p>${escapeHtml(c.plain_english)}</p>
         </div>`
       )
       .join("");
 
-    // Tab 3: Deep Forensics
+    // Collapsed Technical Report (For Analysts & Judges)
     const metaTiles = [
       ["Magic Bytes", report.magic_type],
       ["Detected Type", report.detected_type],
       ["Binary AXML", report.is_apk ? (report.valid_axml ? "Valid AXML" : "Fallback") : "N/A"],
       ["Dalvik DEX", dex.valid_dex_header ? `DEX v${dex.dex_version} (${dex.dex_string_count} strings)` : report.is_apk ? "Raw Scan" : "N/A"],
       ["Package / Host", report.package_name || "—"],
-      ["File Size", `${report.size_bytes || 0} bytes`],
+      ["SHA-256", (report.sha256 || "").slice(0, 18) + "…"],
     ];
     $("forensic-meta").innerHTML = metaTiles
       .map(([k, v]) => `<div class="meta-tile"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`)
@@ -408,7 +405,6 @@
     $("upi-targets-block").classList.toggle("hidden", upiApps.length === 0);
     $("upi-targets-list").innerHTML = upiApps.map((u) => `<span class="tag-pill">${escapeHtml(u)}</span>`).join("");
 
-    const apiHits = dex.api_hits || [];
     const exfilRows = [];
     (dex.telegram_bots || []).forEach((b) =>
       exfilRows.push({ sev: "critical", title: "Telegram Bot API Exfiltration", detail: b })
@@ -416,8 +412,9 @@
     (dex.firebase_dbs || []).forEach((f) =>
       exfilRows.push({ sev: "high", title: "Firebase External DB", detail: f })
     );
-    apiHits.forEach((a) => exfilRows.push({ sev: "high", title: `${a.api} — ${a.title}`, detail: a.detail }));
-
+    (dex.api_hits || []).forEach((a) =>
+      exfilRows.push({ sev: "high", title: `${a.api} — ${a.title}`, detail: a.detail })
+    );
     $("dex-apis-block").classList.toggle("hidden", exfilRows.length === 0);
     $("dex-apis-list").innerHTML = exfilRows
       .map(
@@ -433,7 +430,7 @@
       $("signer-block").classList.remove("hidden");
       const hints = (report.signer_info.hints || []).join(" • ");
       $("signer-detail").innerHTML = `<strong>${escapeHtml(report.signer_info.summary)}</strong>${
-        hints ? `<div class="forensic-sub">Certificate Hints: ${escapeHtml(hints)}</div>` : ""
+        hints ? `<div class="forensic-sub">Hints: ${escapeHtml(hints)}</div>` : ""
       }`;
     } else {
       $("signer-block").classList.add("hidden");
@@ -473,10 +470,8 @@
           .join("")
       : `<p class="muted">No suspicious flags triggered.</p>`;
 
-    // Tab 5: Safety Actions
     $("safety-actions").innerHTML = (report.safety_actions || []).map((a) => `<li>${escapeHtml(a)}</li>`).join("");
 
-    // Tab 4: Render WhatsApp Card Canvas
     drawWhatsAppCard(report);
     card.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -494,13 +489,10 @@
     if (pollyUrl) {
       audioEl.src = pollyUrl;
       audioEl.classList.remove("hidden");
-      $("voice-source").textContent = "Amazon Polly cloud MP3 ready";
+      $("voice-source").textContent = "Voice alert ready — tap Listen or Play";
     } else {
       audioEl.classList.add("hidden");
-      $("voice-source").textContent =
-        currentLang === "bn"
-          ? "Bengali text via Amazon Translate • Voice via browser speech"
-          : "Click Play for spoken alert";
+      $("voice-source").textContent = "Tap Listen to hear this warning aloud";
     }
   }
 
@@ -514,7 +506,7 @@
       DANGER: { header: "#b91c1c", bg: "#fef2f2", accent: "#dc2626", title: "STOP! FAKE INVITE SCAM ALERT" },
       SUSPICIOUS: { header: "#b45309", bg: "#fffbeb", accent: "#d97706", title: "CAUTION! SUSPICIOUS FILE / LINK" },
       SAFE: { header: "#15803d", bg: "#f0fdf4", accent: "#16a34a", title: "VERIFIED SAFE DOCUMENT" },
-    }[report.verdict] || { header: "#0f172a", bg: "#f8fafc", accent: "#334155", title: "SCAN REPORT" };
+    }[report.verdict] || { header: "#0f172a", bg: "#f8fafc", accent: "#334155", title: "SAFETY REPORT" };
 
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, W, H);
@@ -526,7 +518,7 @@
     ctx.fillText(theme.title, 36, 54);
     ctx.font = "600 17px Segoe UI, sans-serif";
     ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.fillText(`Inspected in AWS Cloud Quarantine by ${CFG.APP_NAME}`, 36, 85);
+    ctx.fillText(`Checked safely by ${CFG.APP_NAME} — Share with family`, 36, 85);
 
     ctx.fillStyle = "#ffffff";
     roundRect(ctx, W - 168, 20, 132, 68, 12);
@@ -536,7 +528,7 @@
     ctx.textAlign = "center";
     ctx.fillText(`${report.risk_score}/100`, W - 102, 55);
     ctx.font = "bold 12px Segoe UI, sans-serif";
-    ctx.fillText("RISK SCORE", W - 102, 76);
+    ctx.fillText("DANGER SCORE", W - 102, 76);
     ctx.textAlign = "left";
 
     ctx.fillStyle = "#ffffff";
@@ -548,7 +540,7 @@
 
     ctx.fillStyle = "#64748b";
     ctx.font = "bold 12px Segoe UI, sans-serif";
-    ctx.fillText("SCANNED FILE / LINK", 54, 153);
+    ctx.fillText("CHECKED FILE / LINK", 54, 153);
     ctx.fillStyle = "#0f172a";
     ctx.font = "bold 20px Segoe UI, sans-serif";
     ctx.fillText(truncate(report.filename, 56), 54, 179);
@@ -565,7 +557,7 @@
       y += 12;
       ctx.fillStyle = theme.accent;
       ctx.font = "bold 16px Segoe UI, sans-serif";
-      ctx.fillText("हिंदी चेतावनी (Share with Parents):", 36, y);
+      ctx.fillText("हिंदी चेतावनी (परिवार के साथ साझा करें):", 36, y);
       ctx.fillStyle = "#0f172a";
       ctx.font = "18px Segoe UI, sans-serif";
       wrapText(ctx, hi, 36, y + 28, W - 72, 26, 3);

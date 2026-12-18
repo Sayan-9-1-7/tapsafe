@@ -95,11 +95,20 @@ class TestApkAnalyzer(unittest.TestCase):
         self.assertEqual(report["risk_score"], 0)
 
     def test_real_active_js_action_pdf_is_flagged(self) -> None:
-        malicious_pdf = b"%PDF-1.4\n1 0 obj\n<< /Type /Action /S /JavaScript /JS (app.alert('pwn')) >>\nendobj\n%%EOF"
+        malicious_pdf = (
+            b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /OpenAction "
+            b"<< /S /JavaScript /JS (app.alert('pwn')) >> >>\nendobj\n%%EOF"
+        )
         report = analyze_file_bytes(malicious_pdf, "Invoice_Script.pdf")
         self.assertEqual(report["verdict"], "SUSPICIOUS")
         codes = {f["code"] for f in report["flags"]}
         self.assertIn("PDF_EMBEDDED_SCRIPT", codes)
+
+    def test_normal_pdf_with_js_string_or_form_stays_safe(self) -> None:
+        normal_pdf = b"%PDF-1.4\n1 0 obj\n<< /S /JavaScript /JS (pageNum) >>\nendobj\n%%EOF"
+        report = analyze_file_bytes(normal_pdf, "Cryptographic_Protocols_UNIT_IV.pdf")
+        self.assertEqual(report["verdict"], "SAFE")
+        self.assertEqual(report["risk_score"], 0)
 
     def test_deep_dex_telegram_upi_and_cert_forensics(self) -> None:
         apk_bytes = build_harmless_apk_bytes(

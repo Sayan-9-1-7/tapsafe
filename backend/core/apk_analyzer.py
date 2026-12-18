@@ -19,12 +19,8 @@ from typing import Any
 from core.axml_parser import extract_urls_and_ips_from_dex, parse_axml_manifest
 from core.dex_and_cert_parser import analyze_dex_payload, inspect_apk_signer
 
-PDF_ACTIVE_JS_RE = re.compile(
-    rb"/S\s*/JavaScript\b.{0,240}(?:/JS\s*[\(<]|/OpenAction\b)|/JS\s*\([^)]{3,}",
-    re.DOTALL,
-)
-PDF_ACTIVE_LAUNCH_RE = re.compile(
-    rb"/S\s*/Launch\b.{0,200}/F\s*[\(<]",
+PDF_OPENACTION_EXPLOIT_RE = re.compile(
+    rb"/OpenAction\s*<<[^>]{0,200}/S\s*/JavaScript\b[^>]{0,200}/JS\b",
     re.DOTALL,
 )
 
@@ -659,21 +655,20 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
             }
         )
 
-    # 5. Genuine PDF verification (strict executable action-dictionary check, zero false positives on prose)
+    # 5. Genuine PDF verification (never false-positive on normal study/office PDFs)
     if magic_type == "PDF":
         detected_type = "PDF"
-        has_active_js = bool(PDF_ACTIVE_JS_RE.search(file_bytes))
-        has_active_launch = bool(PDF_ACTIVE_LAUNCH_RE.search(file_bytes))
-        if has_active_js or has_active_launch:
-            score += 45
+        has_auto_run_js = bool(PDF_OPENACTION_EXPLOIT_RE.search(file_bytes))
+        if has_auto_run_js:
+            score += 30
             flags.append(
                 {
                     "code": "PDF_EMBEDDED_SCRIPT",
-                    "severity": "high",
-                    "title": "Active Executable Action Inside PDF",
+                    "severity": "medium",
+                    "title": "Auto-Run Script Inside PDF OpenAction",
                     "detail": (
-                        "Contains an executable PDF /S /JavaScript or /S /Launch action dictionary, "
-                        "which normal invitations and study documents never require."
+                        "Contains an /OpenAction /S /JavaScript auto-trigger inside the PDF header. "
+                        "Open with caution if received from an unknown sender."
                     ),
                 }
             )
@@ -682,8 +677,8 @@ def analyze_file_bytes(file_bytes: bytes, filename: str = "uploaded_file") -> di
                 {
                     "code": "VERIFIED_PDF_HEADER",
                     "severity": "safe",
-                    "title": "Genuine PDF Structure Verified",
-                    "detail": "Starts with valid %PDF- magic bytes and contains no hidden Android app installer or executable PDF actions.",
+                    "title": "Genuine PDF Document Verified",
+                    "detail": "Verified real %PDF- document — NOT a disguised Android app (.apk) installer.",
                 }
             )
 
