@@ -29,7 +29,7 @@ Resources:
           - POST
           - OPTIONS
         AllowHeaders:
-          - Content-Type
+          - "*"
         MaxAge: 3600
 
   # ---------------------------------------------------------------------------
@@ -54,9 +54,13 @@ Resources:
               - "*"
             AllowedMethods:
               - PUT
+              - POST
+              - GET
               - HEAD
             AllowedOrigins:
               - "*"
+            ExposeHeaders:
+              - ETag
             MaxAge: 3000
       LifecycleConfiguration:
         Rules:

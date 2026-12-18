@@ -222,21 +222,31 @@
     }
     try {
       showProgress("Step 1/3: Issuing S3 Quarantine upload pass…", file.name);
-      const presignResp = await fetch(`${API_BASE}/api/presign`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: file.name, size_bytes: file.size }),
-      });
+      let presignResp;
+      try {
+        presignResp = await fetch(`${API_BASE}/api/presign`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name, size_bytes: file.size }),
+        });
+      } catch (e) {
+        throw new Error(`Could not reach AWS API Gateway (/api/presign): ${e.message}`);
+      }
       const presign = await presignResp.json();
       if (!presignResp.ok) throw new Error(presign.error || "Failed to request S3 upload URL.");
 
       showProgress("Step 2/3: Uploading to locked S3 Quarantine (24h TTL)…", "Untrusted file is never executed.");
-      const putResp = await fetch(presign.upload_url, {
-        method: "PUT",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: file,
-      });
-      if (!putResp.ok) throw new Error("Failed to upload file to S3 Quarantine.");
+      let putResp;
+      try {
+        putResp = await fetch(presign.upload_url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        });
+      } catch (e) {
+        throw new Error(`S3 Quarantine upload blocked (CORS/Network): ${e.message}`);
+      }
+      if (!putResp.ok) throw new Error(`Failed to upload file to S3 Quarantine (HTTP ${putResp.status}).`);
 
       showProgress(
         "Step 3/3: Dissecting binary AXML & Dalvik DEX in AWS Lambda…",
