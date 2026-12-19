@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TapSafe — Check WhatsApp Invites &amp; Links Safely</title>
+  <title>TapSafe — Check WhatsApp Invites, Screenshots &amp; Links Safely</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -13,9 +13,10 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
 
-  <!-- Minimal Glass Header -->
+  <!-- Sleek Glass Navbar -->
   <header class="navbar">
     <div class="nav-inner">
       <button class="brand" id="brand-home" type="button">
@@ -27,17 +28,29 @@
         </span>
         <span class="brand-meta">
           <span class="brand-name" id="app-name">TapSafe</span>
-          <span class="brand-sub"><span class="status-dot"></span>Private Cloud Check</span>
+          <span class="brand-sub"><span class="live-dot"></span>Cloud Quarantine Active</span>
         </span>
       </button>
 
-      <nav class="nav-tabs" aria-label="Primary navigation">
-        <button class="nav-tab active" data-view="scanner" type="button">Check File or Link</button>
-        <button class="nav-tab" data-view="radar" type="button">
-          Recent Scams
-          <span class="nav-pill" id="nav-radar-count">0</span>
+      <div class="nav-right">
+        <nav class="nav-tabs" aria-label="Primary navigation">
+          <button class="nav-tab active" data-view="scanner" type="button">Scanner</button>
+          <button class="nav-tab" data-view="radar" type="button">
+            Recent Scams <span class="nav-pill" id="nav-radar-count">0</span>
+          </button>
+        </nav>
+        <button class="theme-btn" id="btn-theme" type="button" title="Toggle Dark / Light Theme" aria-label="Toggle theme">
+          <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
         </button>
-      </nav>
+      </div>
     </div>
   </header>
 
@@ -46,47 +59,50 @@
     <section class="view active" id="view-scanner">
       <div class="hero">
         <div class="eyebrow">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-          <span>Safe online check • Files delete automatically after 24 hours</span>
+          <span class="eyebrow-pulse"></span>
+          <span>Zero-Execution Cloud Check • Auto-deletes after 24 hours</span>
         </div>
-        <h1>Check suspicious WhatsApp invites before anyone taps Install.</h1>
+        <h1>Dissect suspicious WhatsApp invites before anyone taps <span class="text-gradient">Install</span>.</h1>
         <p class="hero-copy" id="app-tagline">
-          Drop a wedding card, gift file, or forwarded link to get an instant verdict, Hindi &amp; Bengali voice alert, and a warning image for your family group.
+          Drop an <code>.apk</code> file, a WhatsApp chat screenshot, or a forwarded link — see exactly how it attacks a phone, hear a Hindi/Bengali voice alert, and share a family warning card.
         </p>
       </div>
 
-      <!-- Elevated Scanner Workspace -->
+      <!-- Elevated Workspace Panel -->
       <div class="panel scanner-panel">
         <div class="mode-switch" role="tablist">
           <button class="mode-btn active" data-input-tab="file" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
             </svg>
-            <span>Check a File</span>
+            <span>File (.apk / .pdf)</span>
+          </button>
+          <button class="mode-btn" data-input-tab="screenshot" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+            </svg>
+            <span>WhatsApp Screenshot</span>
           </button>
           <button class="mode-btn" data-input-tab="url" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
             </svg>
-            <span>Check a Link or Message</span>
+            <span>Link / Message</span>
           </button>
         </div>
 
-        <!-- Panel: File Upload -->
+        <!-- Panel 1: File Scan -->
         <div class="input-panel active" id="panel-file">
           <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload file to inspect">
             <input type="file" id="file-input" hidden />
             <div class="drop-badge">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="17 8 12 3 7 8"/>
-                <line x1="12" y1="3" x2="12" y2="15"/>
+                <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
               </svg>
             </div>
-            <div class="drop-title">Drop a suspicious file here, or <span>choose from device</span></div>
+            <div class="drop-title">Drop a suspicious file here, or <span>browse device</span></div>
             <div class="drop-meta">Supports <code>.apk</code>, <code>.pdf.apk</code>, <code>.pdf</code>, <code>.zip</code> up to 15 MB</div>
           </div>
 
@@ -97,9 +113,8 @@
             <span><strong>Safe on Android:</strong> Picking a file from <em>WhatsApp Documents</em> or <em>Downloads</em> cannot infect your phone — harm only happens if you tap <strong>Install</strong>.</span>
           </div>
 
-          <!-- Clean Sample Cards -->
           <div class="samples-section">
-            <div class="samples-label">Try a harmless sample</div>
+            <div class="samples-label">Try a 1-click harmless sample</div>
             <div class="sample-grid">
               <button class="sample-card danger" data-demo="Sharma_Wedding_Invite_2026.pdf.apk" type="button">
                 <span class="sample-dot"></span>
@@ -126,26 +141,61 @@
           </div>
         </div>
 
-        <!-- Panel: Link / Message -->
+        <!-- Panel 2: WhatsApp Screenshot OCR (Amazon Textract) -->
+        <div class="input-panel" id="panel-screenshot">
+          <div class="dropzone" id="shot-dropzone" tabindex="0" role="button" aria-label="Upload WhatsApp screenshot">
+            <input type="file" id="shot-input" accept="image/png,image/jpeg" hidden />
+            <div class="drop-badge accent">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+              </svg>
+            </div>
+            <div class="drop-title">Drop a WhatsApp or SMS screenshot, or <span>choose photo</span></div>
+            <div class="drop-meta">Reads chat bubbles, <code>.pdf.apk</code> attachments, KYC panic &amp; Digital Arrest scams (PNG / JPG)</div>
+          </div>
+
+          <div class="samples-section">
+            <div class="samples-label">Try a sample WhatsApp scam screenshot</div>
+            <div class="sample-grid single">
+              <button class="sample-card danger" data-demo="Fake_WhatsApp_Wedding_Chat.png" type="button">
+                <span class="sample-dot"></span>
+                <span class="sample-text">
+                  <strong>Forwarded Wedding Invite Chat Screenshot</strong>
+                  <small>Fake_WhatsApp_Wedding_Chat.png • Tested live via OCR</small>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 3: Link / Message -->
         <div class="input-panel" id="panel-url">
           <textarea
             id="url-input"
             rows="4"
-            placeholder="Paste the forwarded WhatsApp message or website link here..."
+            placeholder="Paste any forwarded WhatsApp message or website link here..."
           ></textarea>
           <div class="action-row">
-            <button class="btn btn-primary" id="btn-scan-url" type="button">Check Link</button>
+            <button class="btn btn-primary" id="btn-scan-url" type="button">Analyze Link</button>
             <button class="btn btn-ghost" id="btn-demo-url" type="button">Load Scam Link Sample</button>
             <button class="btn btn-ghost" id="btn-demo-safe-url" type="button">Load Official Safe Link</button>
           </div>
         </div>
 
-        <!-- Live Progress State -->
-        <div class="progress-state hidden" id="progress-box">
-          <div class="loader-ring"></div>
-          <div class="progress-copy">
-            <div class="progress-title" id="progress-title">Checking safely online…</div>
-            <div class="progress-sub" id="progress-sub">Please wait a few seconds</div>
+        <!-- Live 4-Stage Cloud Dissection Console -->
+        <div class="pipeline-box hidden" id="progress-box">
+          <div class="pipeline-top">
+            <div class="loader-ring"></div>
+            <div>
+              <div class="progress-title" id="progress-title">Starting private cloud inspection…</div>
+              <div class="progress-sub" id="progress-sub">Issuing temporary quarantine upload pass</div>
+            </div>
+          </div>
+          <div class="pipeline-steps">
+            <span class="pstep" id="pstep-1">01 Quarantine</span>
+            <span class="pstep" id="pstep-2">02 Binary / OCR</span>
+            <span class="pstep" id="pstep-3">03 Threat Score</span>
+            <span class="pstep" id="pstep-4">04 Voice &amp; Alert</span>
           </div>
         </div>
 
@@ -154,12 +204,13 @@
 
       <!-- ==================== VERDICT REPORT PANEL ==================== -->
       <div class="panel report-panel hidden" id="result-card">
-        <!-- Verdict Hero with Animated SVG Risk Gauge -->
+        <!-- Verdict Banner + SVG Radial Risk Gauge -->
         <div class="verdict-hero" id="verdict-banner">
           <div class="verdict-left">
             <div class="verdict-kicker-row">
               <span class="verdict-badge" id="verdict-pill">SCAM ALERT</span>
               <span class="wave-badge" id="wave-pill">Checked 1×</span>
+              <span class="speed-badge hidden" id="speed-pill">12 ms</span>
             </div>
             <h2 id="verdict-headline">STOP — Do Not Install This File</h2>
             <p class="verdict-file" id="verdict-meta"></p>
@@ -177,63 +228,145 @@
           </div>
         </div>
 
-        <!-- Key Threat Signals (Plain Language) -->
+        <!-- Plain-Language Red-Flag Signals -->
         <div class="signal-strip hidden" id="highlight-strip"></div>
 
-        <!-- Clean 3-Tab Result Navigation -->
+        <!-- Clean 3-Tab Navigation -->
         <div class="report-tabs" role="tablist">
-          <button class="rtab active" data-rtab="summary" type="button">Warning &amp; Voice</button>
+          <button class="rtab active" data-rtab="summary" type="button">Warning, Voice &amp; Replay</button>
           <button class="rtab" data-rtab="whatsapp" type="button">Share on WhatsApp</button>
           <button class="rtab" data-rtab="report" type="button">Emergency Help (1930)</button>
         </div>
 
-        <!-- TAB 1: WARNING, VOICE & 3-STEP STORY -->
+        <!-- TAB 1: WARNING + VOICE + INTERACTIVE PHONE REPLAY -->
         <div class="rpanel active" id="rpanel-summary">
-          <div class="voice-card">
-            <div class="voice-card-top">
-              <div>
-                <div class="voice-card-label">Parent-Friendly Alert</div>
-                <div class="voice-card-sub" id="voice-source">Choose a language and tap Listen aloud</div>
+          <div class="overview-split" id="overview-split">
+            <!-- Left: Parent Warning + Voice + Steps -->
+            <div class="overview-main">
+              <div class="voice-card">
+                <div class="voice-card-top">
+                  <div>
+                    <div class="voice-card-label">Parent-Friendly Alert</div>
+                    <div class="voice-card-sub" id="voice-source">Choose language and tap Listen aloud</div>
+                  </div>
+                  <div class="lang-toggle" role="group" aria-label="Language">
+                    <button class="lang-btn active" data-lang="en" type="button">English</button>
+                    <button class="lang-btn" data-lang="hi" type="button">हिंदी</button>
+                    <button class="lang-btn" data-lang="bn" type="button">বাংলা</button>
+                  </div>
+                </div>
+
+                <p class="warning-quote" id="summary-text"></p>
+
+                <div class="audio-controls">
+                  <button class="btn-play" id="btn-play-voice" type="button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="6 3 20 12 6 21 6 3"/>
+                    </svg>
+                    <span>Listen to Warning</span>
+                  </button>
+                  <audio id="polly-audio" controls class="native-audio hidden"></audio>
+                </div>
               </div>
-              <div class="lang-toggle" role="group" aria-label="Select warning language">
-                <button class="lang-btn active" data-lang="en" type="button">English</button>
-                <button class="lang-btn" data-lang="hi" type="button">हिंदी</button>
-                <button class="lang-btn" data-lang="bn" type="button">বাংলা</button>
+
+              <!-- 3-Step Story Cards -->
+              <div class="timeline-block hidden" id="chain-wrap">
+                <h3 class="block-heading">How this scam steals money</h3>
+                <div class="timeline-stack" id="chain-grid"></div>
               </div>
             </div>
 
-            <p class="warning-quote" id="summary-text"></p>
+            <!-- Right: Interactive Animated Android Phone Replay (Driven by Real Extracted Forensics!) -->
+            <div class="phone-col hidden" id="phone-replay-col">
+              <div class="phone-header-row">
+                <span class="phone-kicker">STATIC ATTACK REPLAY</span>
+                <span class="phone-sub">Simulated safely — zero code executed</span>
+              </div>
 
-            <div class="audio-controls">
-              <button class="btn-play" id="btn-play-voice" type="button">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <polygon points="6 3 20 12 6 21 6 3"/>
-                </svg>
-                <span>Listen to Warning</span>
-              </button>
-              <audio id="polly-audio" controls class="native-audio hidden"></audio>
+              <div class="phone-bezel">
+                <div class="phone-notch"></div>
+                <div class="phone-status">
+                  <span>9:42</span>
+                  <span class="phone-status-right">5G • 84%</span>
+                </div>
+
+                <div class="phone-screen" id="phone-screen">
+                  <!-- Scene 1: Fake Invite Bait -->
+                  <div class="ps-scene active" data-scene="0">
+                    <div class="ps-appbar wa">WhatsApp • Family Group</div>
+                    <div class="ps-bubble">
+                      <div class="ps-fwd">Forwarded many times</div>
+                      <div class="ps-doc-card">
+                        <div class="ps-pdf-icon">PDF</div>
+                        <div class="ps-doc-meta">
+                          <strong id="replay-fname">Wedding_Invite.pdf.apk</strong>
+                          <span>Disguised Android Installer</span>
+                        </div>
+                      </div>
+                      <div class="ps-tap-pill">Tap "Install" → Trap Triggered</div>
+                    </div>
+                  </div>
+
+                  <!-- Scene 2: Silent OTP Intercept & Exfiltration -->
+                  <div class="ps-scene" data-scene="1">
+                    <div class="ps-appbar dark">Background Spyware Active</div>
+                    <div class="ps-sms-card">
+                      <div class="ps-sms-top">BANK SMS • Just now</div>
+                      <div class="ps-sms-body">Your UPI / Bank OTP is <strong>849210</strong>. Do not share.</div>
+                    </div>
+                    <div class="ps-beam">
+                      <span class="ps-beam-line"></span>
+                      <span class="ps-beam-tag" id="replay-perm-tag">RECEIVE_SMS Intercepted</span>
+                    </div>
+                    <div class="ps-exfil-box">
+                      <span>Silently forwarded to attacker:</span>
+                      <code id="replay-c2">api.telegram.org/bot…</code>
+                    </div>
+                  </div>
+
+                  <!-- Scene 3: UPI Overlay Hijack & Family Spread -->
+                  <div class="ps-scene" data-scene="2">
+                    <div class="ps-appbar danger">Screen Overlay &amp; Contact Theft</div>
+                    <div class="ps-upi-box">
+                      <div class="ps-upi-title">Targeting Installed UPI Apps</div>
+                      <div class="ps-upi-pills" id="replay-upi-pills">
+                        <span>PhonePe</span><span>GPay</span><span>Paytm</span>
+                      </div>
+                      <div class="ps-overlay-warn">Invisible overlay captures UPI PIN &amp; auto-taps Pay</div>
+                    </div>
+                    <div class="ps-spread-box">
+                      Auto-forwarding fake invite to <strong>42 family contacts</strong>…
+                    </div>
+                  </div>
+                </div>
+
+                <div class="phone-controls">
+                  <button class="pdot active" data-goto-scene="0" type="button">01 Bait</button>
+                  <button class="pdot" data-goto-scene="1" type="button">02 OTP</button>
+                  <button class="pdot" data-goto-scene="2" type="button">03 Drain</button>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Plain 3-Step Timeline -->
-          <div class="timeline-block hidden" id="chain-wrap">
-            <h3 class="block-heading">How this scam tries to steal money</h3>
-            <div class="timeline-grid" id="chain-grid"></div>
-          </div>
-
-          <!-- Subtle Collapsible Technical Report (Hidden from regular users, 1 click for judges/analysts) -->
+          <!-- Collapsible Technical Forensic Report (For Security Analysts & Judges) -->
           <details class="tech-drawer" id="tech-drawer">
             <summary>
               <span class="tech-summary-left">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
                 </svg>
-                <span>View Technical Security Report (Analysts &amp; Developers)</span>
+                <span>View Technical Forensic Report (Analysts &amp; Developers)</span>
               </span>
               <span class="tech-chevron">Expand</span>
             </summary>
             <div class="tech-body">
               <div class="meta-grid" id="forensic-meta"></div>
+
+              <div class="f-block hidden" id="ocr-block">
+                <h4>Extracted Screenshot Text (Amazon Textract OCR)</h4>
+                <pre class="ocr-pre" id="ocr-text"></pre>
+              </div>
 
               <div class="f-block hidden" id="upi-targets-block">
                 <h4>Targeted Indian UPI &amp; Banking Apps (classes.dex)</h4>
@@ -273,12 +406,12 @@
           </details>
         </div>
 
-        <!-- TAB 2: FAMILY WHATSAPP WARNING CARD -->
+        <!-- TAB 2: WHATSAPP FAMILY WARNING CARD -->
         <div class="rpanel" id="rpanel-whatsapp">
           <div class="split-head">
             <div>
               <h3 class="block-heading">Warn Your Family WhatsApp Group</h3>
-              <p class="block-sub">Download a crisp bilingual warning image or copy ready-to-forward text.</p>
+              <p class="block-sub">Download a crisp bilingual warning graphic or copy ready-to-forward alert text.</p>
             </div>
             <div class="action-row tight">
               <button class="btn btn-wa" id="btn-download-card" type="button">
@@ -295,10 +428,10 @@
           </div>
         </div>
 
-        <!-- TAB 3: EMERGENCY 1930 / CHAKSHU KIT -->
+        <!-- TAB 3: EMERGENCY 1930 KIT -->
         <div class="rpanel" id="rpanel-report">
           <h3 class="block-heading">If Someone Already Tapped Install</h3>
-          <p class="block-sub">Follow these calm steps immediately to stop unauthorized bank transfers.</p>
+          <p class="block-sub">Follow these immediate steps to stop unauthorized bank or UPI transfers.</p>
           <ol class="emergency-steps" id="safety-actions"></ol>
           <div class="action-row">
             <a class="btn btn-danger" href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener">
@@ -307,7 +440,7 @@
             <a class="btn btn-ghost" href="https://cybercrime.gov.in/" target="_blank" rel="noopener">
               Cybercrime Portal (1930) ↗
             </a>
-            <button class="btn btn-ghost" id="btn-copy-incident" type="button">Copy Details for 1930</button>
+            <button class="btn btn-ghost" id="btn-copy-incident" type="button">Copy Forensic Evidence</button>
           </div>
         </div>
       </div>
@@ -318,7 +451,7 @@
       <div class="view-top">
         <div>
           <h2>Recent Scam Alerts</h2>
-          <p>Fake wedding invites, cashback APKs, and phishing links caught recently across India.</p>
+          <p>Disguised wedding invites, cashback APKs, scam screenshots, and phishing links caught recently.</p>
         </div>
         <button class="btn btn-ghost" id="btn-refresh-radar" type="button">Refresh</button>
       </div>
@@ -341,12 +474,12 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: AWS ARCHITECTURE (Footer Link) ==================== -->
+    <!-- ==================== VIEW 3: AWS ARCHITECTURE ==================== -->
     <section class="view" id="view-architecture">
       <div class="view-top">
         <div>
           <h2>Zero-Execution Cloud Architecture</h2>
-          <p>How AWS isolates and dissects untrusted files in Mumbai (<code>ap-south-1</code>) without ever running APK code.</p>
+          <p>Seven AWS services working together in Mumbai (<code>ap-south-1</code>) without ever executing untrusted APK code.</p>
         </div>
         <button class="btn btn-ghost" id="btn-back-scanner" type="button">← Back to Scanner</button>
       </div>
@@ -355,22 +488,22 @@
         <div class="panel arch-card">
           <span class="arch-num">01</span>
           <h3>Private S3 Quarantine</h3>
-          <p>Browser uploads files directly via a 5-minute pre-signed PUT URL into a locked private S3 bucket with AES-256 encryption and automatic 24-hour deletion.</p>
+          <p>Browser uploads untrusted APKs or screenshots directly via a 5-minute pre-signed PUT URL into a locked S3 bucket (AES-256 + 24-hour auto-delete).</p>
         </div>
         <div class="panel arch-card">
           <span class="arch-num">02</span>
-          <h3>Event-Driven Python Lambda</h3>
-          <p>S3 <code>ObjectCreated</code> triggers a zero-dependency Python 3.12 Lambda that parses binary <code>AndroidManifest.xml</code> (AXML), Dalvik <code>classes.dex</code> string tables, and <code>META-INF</code> signer certificates strictly in memory.</p>
+          <h3>Event-Driven Lambda + Textract</h3>
+          <p>S3 <code>ObjectCreated</code> triggers a zero-dependency Python 3.12 Lambda that parses binary <code>AXML</code> + Dalvik <code>DEX</code> + <code>META-INF</code> certs in memory, or invokes <strong>Amazon Textract</strong> OCR on WhatsApp screenshots.</p>
         </div>
         <div class="panel arch-card">
           <span class="arch-num">03</span>
           <h3>Amazon Translate &amp; Polly</h3>
-          <p>Converts technical findings into natural Hindi and Bengali warnings, then synthesizes spoken Hindi and Indian English MP3 alerts stored in a private 24h S3 Audio bucket.</p>
+          <p>Translates warnings into natural Hindi &amp; Bengali and synthesizes spoken Hindi/Indian English MP3 alerts in a private 24h S3 Audio bucket.</p>
         </div>
         <div class="panel arch-card">
           <span class="arch-num">04</span>
           <h3>DynamoDB Single-Table Radar</h3>
-          <p>Stores scan reports (7-day TTL), atomically counts recurring SHA-256 scam campaigns (<code>ADD scan_count 1</code>), and powers the Recent Scams feed.</p>
+          <p>Persists reports (7-day TTL), atomically counts viral SHA-256 campaigns (<code>ADD scan_count 1</code>), and powers the Live Scam Wave Radar.</p>
         </div>
       </div>
     </section>
@@ -378,7 +511,7 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <span><strong id="footer-brand">TapSafe</strong> — Free Family Cyber-Safety Tool</span>
+      <span><strong id="footer-brand">TapSafe</strong> — Zero-Execution Family Cyber-Safety Sandbox</span>
       <button class="footer-link" id="btn-open-arch" type="button">How our AWS Cloud Sandbox works</button>
     </div>
   </footer>

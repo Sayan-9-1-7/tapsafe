@@ -74,12 +74,24 @@ class FakePollyClient:
         return {"AudioStream": io.BytesIO(b"FAKE_MP3_BYTES")}
 
 
+class FakeTextractClient:
+    def detect_document_text(self, **kwargs) -> dict:
+        return {
+            "Blocks": [
+                {"BlockType": "LINE", "Text": "Sharma Family Group"},
+                {"BlockType": "LINE", "Text": "Sharma_Wedding_Invite_2026.pdf.apk"},
+                {"BlockType": "LINE", "Text": "Allow Unknown Sources to install"},
+            ]
+        }
+
+
 class TestLambdaPipeline(unittest.TestCase):
     def setUp(self) -> None:
         self.table = FakeDynamoTable()
         self.s3 = FakeS3Client()
         self.translate = FakeTranslateClient()
         self.polly = FakePollyClient()
+        self.textract = FakeTextractClient()
         os.environ["QUARANTINE_BUCKET"] = "tapsafe-quarantine-test"
         os.environ["AUDIO_BUCKET"] = "tapsafe-audio-test"
         os.environ["TABLE_NAME"] = "TapSafeTable"
@@ -88,6 +100,7 @@ class TestLambdaPipeline(unittest.TestCase):
         aws_enricher._clients["s3"] = self.s3
         aws_enricher._clients["translate"] = self.translate
         aws_enricher._clients["polly"] = self.polly
+        aws_enricher._clients["textract"] = self.textract
         aws_enricher._clients["ddb_table:TapSafeTable"] = self.table
 
     def test_full_file_upload_dissect_and_poll_flow(self) -> None:
@@ -188,6 +201,40 @@ class TestLambdaPipeline(unittest.TestCase):
         radar = json.loads(radar_resp["body"])
         self.assertEqual(radar["total_alerts"], 1)
         self.assertEqual(radar["items"][0]["verdict"], "DANGER")
+
+    def test_s3_screenshot_textract_pipeline(self) -> None:
+        png_bytes = b"\x89PNG\r\n\x1a\nFAKE_PNG_PAYLOAD"
+        s3_key = "uploads/shot001/Fake_WhatsApp_Wedding_Chat.png"
+        self.s3.put_object(Bucket="tapsafe-quarantine-test", Key=s3_key, Body=png_bytes)
+
+        out = s3_apk_dissector.handler(
+            {
+                "Records": [
+                    {
+                        "s3": {
+                            "bucket": {"name": "tapsafe-quarantine-test"},
+                            "object": {"key": s3_key},
+                        }
+                    }
+                ]
+            },
+            None,
+        )
+        self.assertEqual(out["processed"], 1)
+        res = json.loads(
+            get_result_and_radar.handler(
+                {
+                    "rawPath": "/api/result/shot001",
+                    "pathParameters": {"scan_id": "shot001"},
+                    "requestContext": {"http": {"method": "GET"}},
+                },
+                None,
+            )["body"]
+        )
+        self.assertEqual(res["detected_type"], "WHATSAPP_SCREENSHOT")
+        self.assertEqual(res["verdict"], "DANGER")
+        self.assertIn("Sharma_Wedding_Invite_2026.pdf.apk", res["ocr_text"])
+        self.assertGreaterEqual(res["parse_ms"], 1)
 
 
 if __name__ == "__main__":

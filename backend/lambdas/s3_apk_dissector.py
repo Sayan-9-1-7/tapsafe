@@ -20,7 +20,7 @@ import time
 import urllib.parse
 from typing import Any
 
-from core.apk_analyzer import analyze_file_bytes
+from core.apk_analyzer import analyze_file_bytes, detect_magic_type
 from core.aws_enricher import (
     _get_client,
     _get_table,
@@ -29,6 +29,7 @@ from core.aws_enricher import (
     to_dynamodb_safe,
     translate_summary,
 )
+from core.screenshot_analyzer import analyze_screenshot_ocr
 
 MAX_OBJECT_BYTES = 15 * 1024 * 1024  # 15 MB cap
 
@@ -94,7 +95,31 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
                 _mark_failed(table_name, scan_id, filename, "File exceeded 15 MB quarantine limit.")
                 continue
 
-            report = analyze_file_bytes(file_bytes, filename)
+            t0 = time.perf_counter()
+            magic = detect_magic_type(file_bytes)
+            if magic in ("PNG", "JPEG"):
+                # Use Amazon Textract directly on the quarantined S3 image
+                ocr_lines: list[str] = []
+                try:
+                    textract = _get_client("textract")
+                    tx_resp = textract.detect_document_text(
+                        Document={"S3Object": {"Bucket": bucket, "Name": s3_key}}
+                    )
+                    for block in tx_resp.get("Blocks", []):
+                        if block.get("BlockType") == "LINE" and block.get("Text"):
+                            ocr_lines.append(block["Text"])
+                except Exception as tx_exc:
+                    print(f"[WARN] Amazon Textract failed for {scan_id}: {tx_exc}")
+                report = analyze_screenshot_ocr(
+                    "\n".join(ocr_lines),
+                    filename=filename,
+                    raw_bytes=file_bytes,
+                    live_url_lookup=True,
+                )
+            else:
+                report = analyze_file_bytes(file_bytes, filename)
+            report["parse_ms"] = max(1, int((time.perf_counter() - t0) * 1000))
+
             translations = translate_summary(report["summary_en"])
             audio_keys = synthesize_voice_alerts(scan_id, translations, audio_bucket)
             saved = persist_scan_and_update_radar(
@@ -102,9 +127,9 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             )
             processed += 1
             print(
-                f"[DISSECTOR] Completed scan_id={scan_id} verdict={saved['verdict']} "
-                f"score={saved['risk_score']} hits={saved['campaign_hits']} "
-                f"perms={len(saved.get('permissions', []))}"
+                f"[DISSECTOR] Completed scan_id={scan_id} type={saved['detected_type']} "
+                f"verdict={saved['verdict']} score={saved['risk_score']} "
+                f"parse_ms={saved.get('parse_ms')} hits={saved['campaign_hits']}"
             )
         except Exception as exc:
             print(f"[ERROR] Dissection failed for {scan_id}: {exc}")

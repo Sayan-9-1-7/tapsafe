@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "demo_assets"))
 
 from core.apk_analyzer import analyze_file_bytes  # noqa: E402
 from core.axml_parser import parse_axml_manifest  # noqa: E402
+from core.screenshot_analyzer import analyze_screenshot_ocr  # noqa: E402
 from core.url_analyzer import analyze_url_or_message  # noqa: E402
 from generate_demo_samples import (  # noqa: E402
     build_clean_pdf_bytes,
@@ -172,6 +173,37 @@ class TestUrlAnalyzer(unittest.TestCase):
 
     def test_official_gov_url_is_safe(self) -> None:
         report = analyze_url_or_message("https://sancharsaathi.gov.in/", live_lookup=False)
+        self.assertEqual(report["verdict"], "SAFE")
+        self.assertEqual(report["risk_score"], 0)
+
+
+class TestScreenshotAnalyzer(unittest.TestCase):
+    def test_whatsapp_scam_screenshot_with_pdf_apk_is_danger(self) -> None:
+        ocr = (
+            "Sharma Family Group\n"
+            "Namaste! Please download wedding card:\n"
+            "Sharma_Wedding_Invite_2026.pdf.apk\n"
+            "4.8 MB • APK • Tap to install\n"
+            "Allow Unknown Sources if Android asks.\n"
+        )
+        report = analyze_screenshot_ocr(ocr, "Fake_WhatsApp_Wedding_Chat.png", live_url_lookup=False)
+        self.assertEqual(report["verdict"], "DANGER")
+        self.assertGreaterEqual(report["risk_score"], 70)
+        self.assertEqual(report["detected_type"], "WHATSAPP_SCREENSHOT")
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("SCREENSHOT_DOUBLE_EXT_APK", codes)
+
+    def test_digital_arrest_anydesk_screenshot_caught(self) -> None:
+        ocr = "Mumbai Police CBI Officer: You are under Digital Arrest. Install AnyDesk immediately and share OTP."
+        report = analyze_screenshot_ocr(ocr, "scam_chat.png", live_url_lookup=False)
+        self.assertEqual(report["verdict"], "DANGER")
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("DIGITAL_ARREST_SCAM", codes)
+        self.assertIn("REMOTE_ACCESS_TRAP", codes)
+
+    def test_clean_family_chat_screenshot_is_safe(self) -> None:
+        ocr = "Happy Diwali everyone! Dinner is at 8 PM at home today."
+        report = analyze_screenshot_ocr(ocr, "family_chat.png", live_url_lookup=False)
         self.assertEqual(report["verdict"], "SAFE")
         self.assertEqual(report["risk_score"], 0)
 

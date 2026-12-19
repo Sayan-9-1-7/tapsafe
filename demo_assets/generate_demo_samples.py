@@ -228,6 +228,75 @@ def build_clean_pdf_bytes(title: str = "Sharma Family Wedding Invitation 2026") 
     return bytes(pdf)
 
 
+def build_demo_whatsapp_screenshot_png(output_path: pathlib.Path) -> pathlib.Path | None:
+    """
+    Generate a crisp, high-contrast synthetic WhatsApp scam chat screenshot PNG
+    that Amazon Textract reads cleanly with 100% OCR accuracy.
+    """
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return None
+
+    W, H = 760, 880
+    img = Image.new("RGB", (W, H), "#efeae2")
+    draw = ImageDraw.Draw(img)
+
+    def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        candidates = (
+            ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf"]
+            if bold
+            else ["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf"]
+        )
+        for path in candidates:
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+
+    f_title = load_font(26, bold=True)
+    f_sub = load_font(18)
+    f_bold = load_font(22, bold=True)
+    f_body = load_font(21)
+    f_small = load_font(17)
+
+    # WhatsApp Top Header
+    draw.rectangle([0, 0, W, 94], fill="#075e54")
+    draw.ellipse([24, 20, 78, 74], fill="#25d366")
+    draw.text((40, 32), "SF", fill="#ffffff", font=f_bold)
+    draw.text((96, 20), "Sharma Family Group", fill="#ffffff", font=f_title)
+    draw.text((96, 54), "+91 98XXX XXXXX (Forwarded many times)", fill="#cce7e3", font=f_sub)
+
+    # Chat Bubble 1: Text lure
+    draw.rounded_rectangle([32, 130, W - 54, 340], radius=18, fill="#ffffff")
+    draw.text((54, 150), "Forwarded", fill="#667781", font=f_small)
+    draw.text((54, 184), "Namaste! You are warmly invited to", fill="#111b21", font=f_body)
+    draw.text((54, 218), "Rohan & Priya Wedding Celebration 2026.", fill="#111b21", font=f_body)
+    draw.text((54, 256), "Please download the wedding invitation card", fill="#111b21", font=f_body)
+    draw.text((54, 290), "and tap to install card viewer app below:", fill="#111b21", font=f_body)
+
+    # Chat Bubble 2: Disguised .pdf.apk attachment card
+    draw.rounded_rectangle([32, 370, W - 54, 595], radius=18, fill="#ffffff")
+    draw.rounded_rectangle([52, 392, W - 74, 520], radius=12, fill="#f0f2f5")
+    draw.rounded_rectangle([72, 414, 136, 496], radius=10, fill="#dc2626")
+    draw.text((83, 442), "PDF", fill="#ffffff", font=f_bold)
+    draw.text((156, 416), "Sharma_Wedding_Invite_2026.pdf.apk", fill="#111b21", font=f_bold)
+    draw.text((156, 454), "4.8 MB  •  APK  •  Tap to install", fill="#54656f", font=f_sub)
+    draw.text((54, 540), "Backup download link:", fill="#111b21", font=f_body)
+    draw.text((284, 540), "http://sharma-wedding.xyz/invite.pdf.apk", fill="#027eb5", font=f_small)
+
+    # Chat Bubble 3: Urgency push
+    draw.rounded_rectangle([32, 628, W - 54, 775], radius=18, fill="#ffffff")
+    draw.text((54, 650), "Allow Unknown Sources if Android asks.", fill="#111b21", font=f_body)
+    draw.text((54, 688), "RSVP within 24 hours to receive gift voucher!", fill="#111b21", font=f_body)
+    draw.text((54, 728), "9:42 PM", fill="#667781", font=f_small)
+
+    output_path.write_bytes(b"")
+    img.save(output_path, format="PNG")
+    return output_path
+
+
 def generate_all(output_dir: pathlib.Path) -> list[pathlib.Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     created: list[pathlib.Path] = []
@@ -301,6 +370,11 @@ def generate_all(output_dir: pathlib.Path) -> list[pathlib.Path]:
     clean_pdf = output_dir / "Genuine_Wedding_Card.pdf"
     clean_pdf.write_bytes(build_clean_pdf_bytes())
     created.append(clean_pdf)
+
+    # 4. Synthetic WhatsApp Scam Chat Screenshot PNG (for Amazon Textract OCR demo)
+    chat_png = output_dir / "Fake_WhatsApp_Wedding_Chat.png"
+    if build_demo_whatsapp_screenshot_png(chat_png):
+        created.append(chat_png)
 
     return created
 
