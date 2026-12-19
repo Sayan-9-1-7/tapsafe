@@ -40,6 +40,10 @@ class FakeDynamoTable:
         self.items[k] = existing
         return {"Attributes": {"scan_count": existing["scan_count"]}}
 
+    def delete_item(self, Key: dict) -> dict:
+        self.items.pop((Key["PK"], Key["SK"]), None)
+        return {}
+
     def query(self, **kwargs) -> dict:
         radar = [v for (pk, _sk), v in self.items.items() if pk == "RADAR#ACTIVE"]
         radar.sort(key=lambda x: x.get("created_at", ""), reverse=True)
@@ -201,6 +205,30 @@ class TestLambdaPipeline(unittest.TestCase):
         radar = json.loads(radar_resp["body"])
         self.assertEqual(radar["total_alerts"], 1)
         self.assertEqual(radar["items"][0]["verdict"], "DANGER")
+        radar_sk = radar["items"][0]["radar_sk"]
+        self.assertTrue(radar_sk)
+
+        # Delete that single radar entry and confirm empty
+        with mock.patch.dict(
+            sys.modules,
+            {"boto3": mock.MagicMock(), "boto3.dynamodb": mock.MagicMock(), "boto3.dynamodb.conditions": fake_key_mod},
+        ):
+            del_resp = get_result_and_radar.handler(
+                {
+                    "rawPath": "/api/radar/delete",
+                    "requestContext": {"http": {"method": "POST"}},
+                    "body": json.dumps({"radar_sk": radar_sk}),
+                },
+                None,
+            )
+            self.assertEqual(del_resp["statusCode"], 200)
+            after = json.loads(
+                get_result_and_radar.handler(
+                    {"rawPath": "/api/radar", "requestContext": {"http": {"method": "GET"}}},
+                    None,
+                )["body"]
+            )
+            self.assertEqual(after["total_alerts"], 0)
 
     def test_s3_screenshot_textract_pipeline(self) -> None:
         png_bytes = b"\x89PNG\r\n\x1a\nFAKE_PNG_PAYLOAD"

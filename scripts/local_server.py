@@ -107,6 +107,7 @@ def _save_report(scan_id: str, report: dict[str, Any]) -> dict[str, Any]:
         RADAR.insert(
             0,
             {
+                "radar_sk": f"{now_iso}#{sha[:12]}",
                 "scan_id": scan_id,
                 "sha256_prefix": sha[:12],
                 "input_type": report.get("input_type", "file"),
@@ -204,6 +205,18 @@ class TapSafeLocalHandler(BaseHTTPRequestHandler):
                     "expires_in": 300,
                 },
             )
+            return
+
+        if parsed.path == "/api/radar/delete":
+            if body.get("clear_all"):
+                count = len(RADAR)
+                RADAR.clear()
+                self._send_json(200, {"deleted": count, "clear_all": True})
+                return
+            sk = str(body.get("radar_sk") or "")
+            before = len(RADAR)
+            RADAR[:] = [x for x in RADAR if x.get("radar_sk") != sk]
+            self._send_json(200, {"deleted": before - len(RADAR), "radar_sk": sk})
             return
 
         if parsed.path == "/api/scan-url":

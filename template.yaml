@@ -218,7 +218,7 @@ Resources:
         Variables:
           AUDIO_BUCKET: !Ref AudioBucket
       Policies:
-        - DynamoDBReadPolicy:
+        - DynamoDBCrudPolicy:
             TableName: !Ref TapSafeTable
         - Statement:
             - Effect: Allow
@@ -238,6 +238,12 @@ Resources:
             ApiId: !Ref TapSafeHttpApi
             Path: /api/radar
             Method: GET
+        DeleteRadarRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TapSafeHttpApi
+            Path: /api/radar/delete
+            Method: POST
         HealthRoute:
           Type: HttpApi
           Properties:

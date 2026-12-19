@@ -49,10 +49,11 @@ def handle_get_radar() -> dict[str, Any]:
         Limit=20,
     )
     items = resp.get("Items", [])
-    cleaned = [
-        {k: v for k, v in item.items() if k not in ("PK", "SK", "expires_at")}
-        for item in items
-    ]
+    cleaned = []
+    for item in items:
+        row = {k: v for k, v in item.items() if k not in ("PK", "SK", "expires_at")}
+        row["radar_sk"] = item.get("SK", "")
+        cleaned.append(row)
     total_waves = len(cleaned)
     total_hits = sum(int(item.get("scan_count", 1)) for item in cleaned)
     return json_response(
@@ -64,6 +65,35 @@ def handle_get_radar() -> dict[str, Any]:
             "items": cleaned,
         },
     )
+
+
+def handle_delete_radar(event: dict[str, Any]) -> dict[str, Any]:
+    import json
+    from boto3.dynamodb.conditions import Key  # type: ignore
+
+    raw_body = event.get("body") or "{}"
+    body = raw_body if isinstance(raw_body, dict) else json.loads(raw_body)
+    table_name = os.environ.get("TABLE_NAME", "")
+    table = _get_table(table_name)
+
+    if body.get("clear_all"):
+        resp = table.query(
+            KeyConditionExpression=Key("PK").eq("RADAR#ACTIVE"),
+            ProjectionExpression="PK, SK",
+        )
+        items = resp.get("Items", [])
+        deleted = 0
+        for item in items:
+            table.delete_item(Key={"PK": item["PK"], "SK": item["SK"]})
+            deleted += 1
+        return json_response(200, {"deleted": deleted, "clear_all": True})
+
+    radar_sk = str(body.get("radar_sk") or "").strip()
+    if not radar_sk:
+        return json_response(400, {"error": "Missing radar_sk or clear_all flag."})
+
+    table.delete_item(Key={"PK": "RADAR#ACTIVE", "SK": radar_sk})
+    return json_response(200, {"deleted": 1, "radar_sk": radar_sk})
 
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
@@ -86,6 +116,9 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
                 "region": os.environ.get("AWS_REGION", "ap-south-1"),
             },
         )
+
+    if raw_path.endswith("/radar/delete") and method == "POST":
+        return handle_delete_radar(event)
 
     if raw_path.endswith("/radar"):
         return handle_get_radar()

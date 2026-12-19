@@ -225,6 +225,34 @@
   });
 
   $("btn-refresh-radar").addEventListener("click", loadRadar);
+  $("btn-clear-radar").addEventListener("click", async () => {
+    if (!confirm("Clear all Recent Scam Alerts from DynamoDB?")) return;
+    await deleteRadarItem({ clear_all: true });
+  });
+
+  $("radar-list").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".btn-del-item");
+    if (!btn) return;
+    const sk = btn.dataset.sk;
+    if (!sk) return;
+    btn.disabled = true;
+    await deleteRadarItem({ radar_sk: sk });
+  });
+
+  async function deleteRadarItem(payload) {
+    try {
+      const resp = await fetch(`${API_BASE}/api/radar/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        await loadRadar();
+      }
+    } catch {
+      /* ignore transient errors */
+    }
+  }
 
   // Live 4-Stage Pipeline Indicator
   function showPipeline(stage, title, sub) {
@@ -357,7 +385,15 @@
                 Category: ${escapeHtml((it.lure_category || "general").replace(/_/g, " "))} • Caught <strong>${escapeHtml(it.scan_count || 1)}×</strong>
               </div>
             </div>
-            <span class="sev sev-${it.verdict === "DANGER" ? "critical" : "medium"}">${escapeHtml(it.risk_score)}/100</span>
+            <div class="radar-right">
+              <span class="sev sev-${it.verdict === "DANGER" ? "critical" : "medium"}">${escapeHtml(it.risk_score)}/100</span>
+              <button class="btn-del-item" type="button" data-sk="${escapeHtml(it.radar_sk || "")}" title="Delete this alert" aria-label="Delete alert">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                  <path d="M10 11v6"/><path d="M14 11v6"/>
+                </svg>
+              </button>
+            </div>
           </div>`
         )
         .join("");
