@@ -143,7 +143,7 @@ Resources:
               Action:
                 - translate:TranslateText
                 - polly:SynthesizeSpeech
-                - textract:DetectDocumentText
+                - rekognition:DetectText
               Resource: "*"
       Events:
         PresignRoute:
@@ -190,7 +190,7 @@ Resources:
               Action:
                 - translate:TranslateText
                 - polly:SynthesizeSpeech
-                - textract:DetectDocumentText
+                - rekognition:DetectText
               Resource: "*"
       Events:
         QuarantineUpload:

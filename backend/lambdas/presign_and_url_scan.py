@@ -126,7 +126,7 @@ def handle_url_scan(body: dict[str, Any]) -> dict[str, Any]:
     t0 = time.perf_counter()
     report = analyze_url_or_message(text, live_lookup=True)
     report["parse_ms"] = max(1, int((time.perf_counter() - t0) * 1000))
-    translations = translate_summary(report["summary_en"])
+    translations = translate_summary(report["summary_en"], report=report)
     audio_keys = synthesize_voice_alerts(scan_id, translations, audio_bucket)
     saved = persist_scan_and_update_radar(scan_id, report, translations, audio_keys, table_name)
     audio_urls = presign_audio_urls(audio_keys, audio_bucket)

@@ -77,27 +77,110 @@ def json_response(status_code: int, body: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def translate_summary(summary_en: str, translate_client: Any | None = None) -> dict[str, str]:
+def _build_localized_fallback(report: dict[str, Any]) -> tuple[str, str]:
+    """
+    Generate accurate, warm, parent-friendly Hindi (hi) and Bengali (bn) warnings
+    dynamically tailored to the exact forensic findings whenever Amazon Translate
+    is restricted (e.g., AWS Free Plan SCP).
+    """
+    verdict = report.get("verdict", "SAFE")
+    fname = str(report.get("filename") or "this file")[:80]
+    perms = set(report.get("permissions") or [])
+    dex = report.get("dex_analysis") or {}
+    upi_apps = dex.get("targeted_upi_apps") or []
+    is_disguised = bool(report.get("is_disguised"))
+    has_telegram = bool(dex.get("telegram_bots"))
+    is_shot = report.get("detected_type") == "WHATSAPP_SCREENSHOT"
+
+    if verdict == "DANGER":
+        hi_reasons = []
+        bn_reasons = []
+        if is_disguised:
+            hi_reasons.append("यह दस्तावेज़ के रूप में छुपा हुआ एक खतरनाक एंड्रॉइड ऐप है")
+            bn_reasons.append("এটি একটি নথির ছদ্মবেশে লুকানো বিপজ্জনক অ্যান্ড্রয়েড অ্যাপ")
+        if perms & {"android.permission.RECEIVE_SMS", "android.permission.READ_SMS"}:
+            hi_reasons.append("यह आपके बैंक और यूपीआई के ओटीपी चुपचाप पढ़ सकता है")
+            bn_reasons.append("এটি আপনার ব্যাঙ্ক এবং ইউপিআই ওটিপি গোপনে পড়ে নিতে পারে")
+        if "android.permission.BIND_ACCESSIBILITY_SERVICE" in perms:
+            hi_reasons.append("यह आपके फोन की स्क्रीन और बटन कंट्रोल कर सकता है")
+            bn_reasons.append("এটি আপনার ফোনের স্ক্রিন ও বাটন নিয়ন্ত্রণ করতে পারে")
+        if has_telegram:
+            hi_reasons.append("यह चोरी किए गए ओटीपी टेलीग्राम के ज़रिए ठगों को भेजता है")
+            bn_reasons.append("এটি চুরি করা ওটিপি টেলিগ্রামের মাধ্যমে প্রতারকদের কাছে পাঠায়")
+        if upi_apps:
+            apps_str = ", ".join(upi_apps[:3])
+            hi_reasons.append(f"यह {apps_str} जैसे यूपीआई ऐप को निशाना बनाता है")
+            bn_reasons.append(f"এটি {apps_str}-এর মতো ইউপিআই অ্যাপকে টার্গেট করে")
+        if is_shot and not hi_reasons:
+            hi_reasons.append("इस व्हाट्सऐप स्क्रीनशॉट में फर्जी फाइल या ठगी का लिंक मिला है")
+            bn_reasons.append("এই হোয়াটসঅ্যাপ স্ক্রিনশটে ভুয়া ফাইল বা প্রতারণার লিঙ্ক পাওয়া গেছে")
+
+        hi_detail = " और ".join(hi_reasons[:3]) if hi_reasons else "इसमें खतरनाक स्पाईवेयर के संकेत मिले हैं"
+        bn_detail = " এবং ".join(bn_reasons[:3]) if bn_reasons else "এতে বিপজ্জনক স্পাইওয়্যারের লক্ষণ রয়েছে"
+
+        hi = (
+            f"सावधान! '{fname}' को बिल्कुल इंस्टॉल या ओपन न करें। "
+            f"{hi_detail}। इसे तुरंत व्हाट्सऐप से डिलीट करें, परिवार को सतर्क करें और ठगी होने पर 1930 पर कॉल करें।"
+        )
+        bn = (
+            f"সাবধান! '{fname}' একদমই ইনস্টল বা ওপেন করবেন না। "
+            f"{bn_detail}। এখনি হোয়াটসঅ্যাপ থেকে ডিলিট করুন, পরিবারকে সতর্ক করুন এবং প্রতারণা হলে ১৯৩০ নম্বরে কল করুন।"
+        )
+        return hi, bn
+
+    if verdict == "SUSPICIOUS":
+        hi = (
+            f"ध्यान दें! '{fname}' संदिग्ध लग रहा है। "
+            "भेजने वाले को सीधे फोन करके पुष्टि किए बिना इसे न खोलें और कभी भी अनजान ऐप इंस्टॉल न करें।"
+        )
+        bn = (
+            f"সতর্ক থাকুন! '{fname}' সন্দেহজনক মনে হচ্ছে। "
+            "যিনি পাঠিয়েছেন তাঁকে সরাসরি ফোন করে নিশ্চিত না হয়ে এটি খুলবেন না এবং অজানা অ্যাপ ইনস্টল করবেন না।"
+        )
+        return hi, bn
+
+    hi = (
+        f"अच्छी खबर! '{fname}' सुरक्षित लग रहा है और इसमें कोई छुपा हुआ स्पाईवेयर ऐप या खतरनाक परमिशन नहीं मिली। "
+        "फिर भी कभी किसी के साथ बैंक ओटीपी या यूपीआई पिन साझा न करें।"
+    )
+    bn = (
+        f"ভালো খবর! '{fname}' নিরাপদ বলে মনে হচ্ছে এবং এতে কোনো লুকানো স্পাইওয়্যার অ্যাপ বা বিপজ্জনক পারমিশন পাওয়া যায়নি। "
+        "তবুও কখনোই কারো সাথে ব্যাঙ্ক ওটিপি বা ইউপিআই পিন শেয়ার করবেন না।"
+    )
+    return hi, bn
+
+
+def translate_summary(
+    summary_en: str,
+    report: dict[str, Any] | None = None,
+    translate_client: Any | None = None,
+) -> dict[str, str]:
     """
     Translate the plain-English warning into Hindi (hi) and Bengali (bn)
-    using Amazon Translate. Fails gracefully to English if unavailable.
+    using Amazon Translate, falling back cleanly to dynamic context-aware
+    Hindi/Bengali localization if Translate is blocked by an account SCP.
     """
     translations = {"en": summary_en, "hi": "", "bn": ""}
     if not summary_en:
         return translations
 
-    client = translate_client or _get_client("translate")
+    fallback_hi, fallback_bn = _build_localized_fallback(report or {"summary_en": summary_en, "verdict": "SAFE"})
+    fallbacks = {"hi": fallback_hi, "bn": fallback_bn}
+
+    client = translate_client
     for lang in ("hi", "bn"):
         try:
+            if client is None:
+                client = _get_client("translate")
             resp = client.translate_text(
                 Text=summary_en[:4500],
                 SourceLanguageCode="en",
                 TargetLanguageCode=lang,
             )
-            translations[lang] = resp.get("TranslatedText", "")
+            translations[lang] = resp.get("TranslatedText") or fallbacks[lang]
         except Exception as exc:
-            print(f"[WARN] Amazon Translate ({lang}) failed: {exc}")
-            translations[lang] = ""
+            print(f"[INFO] Using localized {lang} generator (Amazon Translate unavailable: {type(exc).__name__})")
+            translations[lang] = fallbacks[lang]
     return translations
 
 

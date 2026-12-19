@@ -74,13 +74,13 @@ class FakePollyClient:
         return {"AudioStream": io.BytesIO(b"FAKE_MP3_BYTES")}
 
 
-class FakeTextractClient:
-    def detect_document_text(self, **kwargs) -> dict:
+class FakeRekognitionClient:
+    def detect_text(self, **kwargs) -> dict:
         return {
-            "Blocks": [
-                {"BlockType": "LINE", "Text": "Sharma Family Group"},
-                {"BlockType": "LINE", "Text": "Sharma_Wedding_Invite_2026.pdf.apk"},
-                {"BlockType": "LINE", "Text": "Allow Unknown Sources to install"},
+            "TextDetections": [
+                {"Type": "LINE", "DetectedText": "Sharma Family Group"},
+                {"Type": "LINE", "DetectedText": "Sharma_Wedding_Invite_2026.pdf.apk"},
+                {"Type": "LINE", "DetectedText": "Allow Unknown Sources to install"},
             ]
         }
 
@@ -91,7 +91,7 @@ class TestLambdaPipeline(unittest.TestCase):
         self.s3 = FakeS3Client()
         self.translate = FakeTranslateClient()
         self.polly = FakePollyClient()
-        self.textract = FakeTextractClient()
+        self.rekognition = FakeRekognitionClient()
         os.environ["QUARANTINE_BUCKET"] = "tapsafe-quarantine-test"
         os.environ["AUDIO_BUCKET"] = "tapsafe-audio-test"
         os.environ["TABLE_NAME"] = "TapSafeTable"
@@ -100,7 +100,7 @@ class TestLambdaPipeline(unittest.TestCase):
         aws_enricher._clients["s3"] = self.s3
         aws_enricher._clients["translate"] = self.translate
         aws_enricher._clients["polly"] = self.polly
-        aws_enricher._clients["textract"] = self.textract
+        aws_enricher._clients["rekognition"] = self.rekognition
         aws_enricher._clients["ddb_table:TapSafeTable"] = self.table
 
     def test_full_file_upload_dissect_and_poll_flow(self) -> None:

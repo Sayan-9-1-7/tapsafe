@@ -98,18 +98,18 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             t0 = time.perf_counter()
             magic = detect_magic_type(file_bytes)
             if magic in ("PNG", "JPEG"):
-                # Use Amazon Textract directly on the quarantined S3 image
+                # Use Amazon Rekognition DetectText directly on the quarantined S3 image
                 ocr_lines: list[str] = []
                 try:
-                    textract = _get_client("textract")
-                    tx_resp = textract.detect_document_text(
-                        Document={"S3Object": {"Bucket": bucket, "Name": s3_key}}
+                    rekognition = _get_client("rekognition")
+                    rk_resp = rekognition.detect_text(
+                        Image={"S3Object": {"Bucket": bucket, "Name": s3_key}}
                     )
-                    for block in tx_resp.get("Blocks", []):
-                        if block.get("BlockType") == "LINE" and block.get("Text"):
-                            ocr_lines.append(block["Text"])
-                except Exception as tx_exc:
-                    print(f"[WARN] Amazon Textract failed for {scan_id}: {tx_exc}")
+                    for det in rk_resp.get("TextDetections", []):
+                        if det.get("Type") == "LINE" and det.get("DetectedText"):
+                            ocr_lines.append(det["DetectedText"])
+                except Exception as rk_exc:
+                    print(f"[WARN] Amazon Rekognition DetectText failed for {scan_id}: {rk_exc}")
                 report = analyze_screenshot_ocr(
                     "\n".join(ocr_lines),
                     filename=filename,
@@ -120,7 +120,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
                 report = analyze_file_bytes(file_bytes, filename)
             report["parse_ms"] = max(1, int((time.perf_counter() - t0) * 1000))
 
-            translations = translate_summary(report["summary_en"])
+            translations = translate_summary(report["summary_en"], report=report)
             audio_keys = synthesize_voice_alerts(scan_id, translations, audio_bucket)
             saved = persist_scan_and_update_radar(
                 scan_id, report, translations, audio_keys, table_name

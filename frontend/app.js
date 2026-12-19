@@ -275,7 +275,7 @@
 
       showPipeline(
         2,
-        isImage ? "Reading WhatsApp screenshot with Amazon Textract…" : "Dissecting binary AXML & Dalvik DEX in Lambda…",
+        isImage ? "Reading WhatsApp screenshot with Amazon Rekognition…" : "Dissecting binary AXML & Dalvik DEX in Lambda…",
         "Zero code execution — strictly static inspection"
       );
 

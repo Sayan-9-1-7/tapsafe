@@ -98,7 +98,7 @@ def analyze_screenshot_ocr(
                     "severity": "critical",
                     "title": f"Fake Document APK Spotted in Chat ({mention})",
                     "detail": (
-                        f"Amazon Textract read '{mention}' inside the screenshot — a classic Indian WhatsApp "
+                        f"Amazon Rekognition OCR read '{mention}' inside the screenshot — a classic Indian WhatsApp "
                         "scam disguising an Android spyware installer as a PDF/image."
                     ),
                 }
@@ -147,7 +147,7 @@ def analyze_screenshot_ocr(
                 "code": "SCREENSHOT_CLEAN_INVITE",
                 "severity": "safe",
                 "title": "No Scam Links or APK Attachments Found in Screenshot",
-                "detail": "Amazon Textract scanned the visible text and found no disguised .apk files, fake KYC links, or OTP traps.",
+                "detail": "Amazon Rekognition scanned the visible text and found no disguised .apk files, fake KYC links, or OTP traps.",
             }
         )
     elif not text:

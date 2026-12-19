@@ -364,7 +364,7 @@
               <div class="meta-grid" id="forensic-meta"></div>
 
               <div class="f-block hidden" id="ocr-block">
-                <h4>Extracted Screenshot Text (Amazon Textract OCR)</h4>
+                <h4>Extracted Screenshot Text (Amazon Rekognition OCR)</h4>
                 <pre class="ocr-pre" id="ocr-text"></pre>
               </div>
 
@@ -492,13 +492,13 @@
         </div>
         <div class="panel arch-card">
           <span class="arch-num">02</span>
-          <h3>Event-Driven Lambda + Textract</h3>
-          <p>S3 <code>ObjectCreated</code> triggers a zero-dependency Python 3.12 Lambda that parses binary <code>AXML</code> + Dalvik <code>DEX</code> + <code>META-INF</code> certs in memory, or invokes <strong>Amazon Textract</strong> OCR on WhatsApp screenshots.</p>
+          <h3>Event-Driven Lambda + Rekognition</h3>
+          <p>S3 <code>ObjectCreated</code> triggers a zero-dependency Python 3.12 Lambda that parses binary <code>AXML</code> + Dalvik <code>DEX</code> + <code>META-INF</code> certs in memory, or invokes <strong>Amazon Rekognition</strong> OCR on WhatsApp screenshots.</p>
         </div>
         <div class="panel arch-card">
           <span class="arch-num">03</span>
-          <h3>Amazon Translate &amp; Polly</h3>
-          <p>Translates warnings into natural Hindi &amp; Bengali and synthesizes spoken Hindi/Indian English MP3 alerts in a private 24h S3 Audio bucket.</p>
+          <h3>Localized Warnings &amp; Amazon Polly</h3>
+          <p>Generates parent-friendly English, Hindi &amp; Bengali explanations and synthesizes spoken Hindi (<code>Kajal</code> Neural) &amp; Indian English MP3 alerts via <strong>Amazon Polly</strong> in a private 24h S3 Audio bucket.</p>
         </div>
         <div class="panel arch-card">
           <span class="arch-num">04</span>
