@@ -103,21 +103,24 @@ def _save_report(scan_id: str, report: dict[str, Any]) -> dict[str, Any]:
     }
     SCANS[scan_id] = record
 
-    if report.get("risk_score", 0) >= 25:
+    if report.get("risk_score", 0) >= 60:
+        sk = f"WAVE#{sha[:16]}"
+        RADAR[:] = [x for x in RADAR if x.get("radar_sk") != sk]
         RADAR.insert(
             0,
             {
-                "radar_sk": f"{now_iso}#{sha[:12]}",
+                "radar_sk": sk,
                 "scan_id": scan_id,
                 "sha256_prefix": sha[:12],
                 "input_type": report.get("input_type", "file"),
                 "filename": report.get("filename", "")[:80],
                 "lure_category": report.get("lure_category", "general_file"),
                 "risk_score": report.get("risk_score", 0),
-                "verdict": report.get("verdict", "SUSPICIOUS"),
+                "verdict": report.get("verdict", "DANGER"),
                 "top_flags": [f.get("title", "") for f in report.get("flags", [])[:3]],
                 "scan_count": hits,
                 "created_at": now_iso,
+                "last_seen": now_iso,
             },
         )
         del RADAR[20:]

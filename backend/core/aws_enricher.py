@@ -337,23 +337,25 @@ def persist_scan_and_update_radar(
     }
     ddb_table.put_item(Item=to_dynamodb_safe(enriched_record))
 
-    # 3. Publish to Live Festive Scam Wave Radar if risk >= 25 (14-day TTL)
-    if report.get("risk_score", 0) >= 25:
+    # 3. Publish ONLY confirmed DANGER scams (risk >= 60) to Live Scam Radar,
+    # deduplicated by SHA-256 so repeat scans update one clean row instead of duplicating.
+    if report.get("risk_score", 0) >= 60:
         try:
             top_flags = [f.get("title", "") for f in report.get("flags", [])[:3]]
             radar_item = {
                 "PK": "RADAR#ACTIVE",
-                "SK": f"{now_iso}#{sha256[:12]}",
+                "SK": f"WAVE#{sha256[:16]}",
                 "scan_id": scan_id,
                 "sha256_prefix": sha256[:12],
                 "input_type": report.get("input_type", "file"),
                 "filename": report.get("filename", "")[:80],
                 "lure_category": report.get("lure_category", "general_file"),
                 "risk_score": report.get("risk_score", 0),
-                "verdict": report.get("verdict", "SUSPICIOUS"),
+                "verdict": report.get("verdict", "DANGER"),
                 "top_flags": top_flags,
                 "scan_count": campaign_hits,
                 "created_at": now_iso,
+                "last_seen": now_iso,
                 "expires_at": now_epoch + 14 * 86400,
             }
             ddb_table.put_item(Item=to_dynamodb_safe(radar_item))

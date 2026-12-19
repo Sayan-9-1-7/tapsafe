@@ -54,6 +54,7 @@ def handle_get_radar() -> dict[str, Any]:
         row = {k: v for k, v in item.items() if k not in ("PK", "SK", "expires_at")}
         row["radar_sk"] = item.get("SK", "")
         cleaned.append(row)
+    cleaned.sort(key=lambda x: str(x.get("last_seen") or x.get("created_at") or ""), reverse=True)
     total_waves = len(cleaned)
     total_hits = sum(int(item.get("scan_count", 1)) for item in cleaned)
     return json_response(
