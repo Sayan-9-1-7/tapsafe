@@ -176,6 +176,18 @@ class TestUrlAnalyzer(unittest.TestCase):
         self.assertEqual(report["verdict"], "SAFE")
         self.assertEqual(report["risk_score"], 0)
 
+    def test_benign_substring_does_not_trigger_brand_false_positive(self) -> None:
+        report = analyze_url_or_message("https://example.com/charts/xaxis-guide", live_lookup=False)
+        self.assertEqual(report["verdict"], "SAFE")
+        codes = {f["code"] for f in report["flags"]}
+        self.assertNotIn("BRAND_IMPERSONATION", codes)
+
+    def test_glued_brand_impersonation_domain_still_caught(self) -> None:
+        report = analyze_url_or_message("http://sbikyc-alert.xyz/login", live_lookup=False)
+        self.assertEqual(report["verdict"], "DANGER")
+        codes = {f["code"] for f in report["flags"]}
+        self.assertIn("BRAND_IMPERSONATION", codes)
+
 
 class TestScreenshotAnalyzer(unittest.TestCase):
     def test_whatsapp_scam_screenshot_with_pdf_apk_is_danger(self) -> None:

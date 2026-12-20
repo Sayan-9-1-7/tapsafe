@@ -60,8 +60,12 @@ TRUSTED_SAFE_DOMAINS = (
     "onlinesbi.sbi",
     "hdfcbank.com",
     "icicibank.com",
+    "axisbank.com",
+    "paytm.com",
+    "phonepe.com",
     "npci.org.in",
     "google.com",
+    "github.com",
     "amazon.in",
     "aws.amazon.com",
 )
@@ -261,30 +265,39 @@ def analyze_url_or_message(text: str, live_lookup: bool = True) -> dict[str, Any
                 }
             )
 
-        # 7. Brand spoofing check
-        combined_lower = (host + path).lower()
-        for brand, official_domains in TRUSTED_BRAND_DOMAINS.items():
-            if brand in combined_lower and not any(
-                host == od or host.endswith("." + od) for od in official_domains
-            ):
-                score += 35
-                flags.append(
-                    {
-                        "code": "BRAND_IMPERSONATION",
-                        "severity": "critical",
-                        "title": f"Fake '{brand.upper()}' Impersonation Website",
-                        "detail": (
-                            f"Mentions '{brand.upper()}' but is hosted on '{host}', "
-                            f"NOT the official domain ({', '.join(official_domains)})."
-                        ),
-                    }
-                )
-                break
-
-        # 8. Lure theme combined with non-trusted domain
+        # 7. Brand spoofing check (token-aware to prevent false positives on benign words like 'xaxis')
         is_trusted = any(
             host == td or host.endswith("." + td) for td in TRUSTED_SAFE_DOMAINS
         )
+        host_lower = host.lower()
+        path_lower = path.lower()
+        if not is_trusted:
+            for brand, official_domains in TRUSTED_BRAND_DOMAINS.items():
+                if any(host == od or host.endswith("." + od) for od in official_domains):
+                    continue
+                token_re = re.compile(rf"(?<![a-z0-9]){re.escape(brand)}(?![a-z0-9])")
+                host_brand_hit = (
+                    bool(token_re.search(host_lower))
+                    or (len(brand) >= 4 and brand in host_lower)
+                    or bool(re.search(rf"(?:^|[.-]){re.escape(brand)}(?:kyc|bank|yono|card|otp|login|update|verify|alert|pay)", host_lower))
+                )
+                path_brand_hit = bool(token_re.search(path_lower))
+                if host_brand_hit or path_brand_hit:
+                    score += 35
+                    flags.append(
+                        {
+                            "code": "BRAND_IMPERSONATION",
+                            "severity": "critical",
+                            "title": f"Fake '{brand.upper()}' Impersonation Website",
+                            "detail": (
+                                f"Mentions '{brand.upper()}' but is hosted on '{host}', "
+                                f"NOT the official domain ({', '.join(official_domains)})."
+                            ),
+                        }
+                    )
+                    break
+
+        # 8. Lure theme combined with non-trusted domain
         if lure_category != "general_file" and not is_trusted:
             score += 15
             flags.append(

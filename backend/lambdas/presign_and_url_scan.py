@@ -11,6 +11,7 @@ Handles two API Gateway HTTP API routes:
 
 from __future__ import annotations
 
+import base64
 import datetime
 import json
 import os
@@ -37,7 +38,7 @@ SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]")
 
 def _sanitize_filename(filename: str) -> str:
     base = (filename or "uploaded_file").replace("\\", "/").rsplit("/", 1)[-1].strip()
-    cleaned = SAFE_FILENAME_RE.sub("_", base)
+    cleaned = SAFE_FILENAME_RE.sub("_", base).strip(".")
     return cleaned[:120] or "uploaded_file"
 
 
@@ -45,15 +46,26 @@ def _parse_body(event: dict[str, Any]) -> dict[str, Any]:
     raw = event.get("body") or "{}"
     if isinstance(raw, dict):
         return raw
+    if event.get("isBase64Encoded") and isinstance(raw, str):
+        try:
+            raw = base64.b64decode(raw).decode("utf-8", errors="ignore")
+        except Exception:
+            return {}
     try:
-        return json.loads(raw)
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {}
     except Exception:
         return {}
 
 
 def handle_presign(body: dict[str, Any]) -> dict[str, Any]:
     filename = _sanitize_filename(str(body.get("filename") or "uploaded_file"))
-    size_bytes = int(body.get("size_bytes") or 0)
+    try:
+        size_bytes = int(body.get("size_bytes") or 0)
+    except (TypeError, ValueError):
+        return json_response(400, {"error": "Invalid size_bytes value."})
+    if size_bytes < 0:
+        return json_response(400, {"error": "Invalid negative file size."})
     if size_bytes > MAX_UPLOAD_BYTES:
         return json_response(
             400,

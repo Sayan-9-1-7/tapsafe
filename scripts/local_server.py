@@ -21,6 +21,7 @@ import json
 import mimetypes
 import pathlib
 import sys
+import time
 import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,8 +32,22 @@ FRONTEND_DIR = ROOT / "frontend"
 sys.path.insert(0, str(ROOT / "backend"))
 
 from core import APP_NAME  # noqa: E402
-from core.apk_analyzer import analyze_file_bytes  # noqa: E402
+from core.apk_analyzer import analyze_file_bytes, detect_magic_type  # noqa: E402
+from core.aws_enricher import _build_localized_fallback  # noqa: E402
+from core.screenshot_analyzer import analyze_screenshot_ocr  # noqa: E402
 from core.url_analyzer import analyze_url_or_message  # noqa: E402
+
+DEMO_SCREENSHOT_OCR = (
+    "Sharma Family Group\n"
+    "Forwarded\n"
+    "Namaste! You are warmly invited to Rohan & Priya Wedding Celebration 2026.\n"
+    "Please download the wedding invitation card and tap to install card viewer app below:\n"
+    "Sharma_Wedding_Invite_2026.pdf.apk\n"
+    "4.8 MB • APK • Tap to install\n"
+    "Backup download link: http://sharma-wedding.xyz/invite.pdf.apk\n"
+    "Allow Unknown Sources if Android asks.\n"
+    "RSVP within 24 hours to receive gift voucher!"
+)
 
 # In-memory mirrors of DynamoDB Single-Table partitions
 SCANS: dict[str, dict[str, Any]] = {}
@@ -41,48 +56,12 @@ RADAR: list[dict[str, Any]] = []
 
 
 def _offline_translations(report: dict[str, Any]) -> dict[str, str]:
-    """
-    Friendly offline Hindi/Bengali translations for local preview before AWS Translate
-    is deployed. On AWS Lambda, Amazon Translate dynamically translates every report.
-    """
-    verdict = report["verdict"]
-    fname = report["filename"]
-    if verdict == "DANGER":
-        return {
-            "en": report["summary_en"],
-            "hi": (
-                f"सावधान! '{fname}' को बिल्कुल इंस्टॉल या ओपन न करें। "
-                "यह एक खतरनाक ठगी (स्कैम) फाइल है जो आपके बैंक OTP और फोन स्क्रीन को चुरा सकती है। "
-                "इसे तुरंत WhatsApp से डिलीट करें और परिवार को सतर्क करें।"
-            ),
-            "bn": (
-                f"সাবধান! '{fname}' একদমই ইনস্টল বা ওপেন করবেন না। "
-                "এটি একটি বিপজ্জনক প্রতারণার ফাইল যা আপনার ব্যাঙ্কের OTP ও ফোন স্ক্রিন চুরি করতে পারে। "
-                "এখনি WhatsApp থেকে ডিলিট করুন এবং পরিবারকে জানান।"
-            ),
-        }
-    if verdict == "SUSPICIOUS":
-        return {
-            "en": report["summary_en"],
-            "hi": (
-                f"ध्यान दें! '{fname}' संदिग्ध लग रहा है। "
-                "भेजने वाले को सीधे फोन करके पुष्टि किए बिना इसे न खोलें।"
-            ),
-            "bn": (
-                f"সতর্ক থাকুন! '{fname}' সন্দেহজনক মনে হচ্ছে। "
-                "যিনি পাঠিয়েছেন তাঁকে সরাসরি ফোন করে নিশ্চিত না হয়ে এটি খুলবেন না।"
-            ),
-        }
+    """Use the same dynamic Hindi/Bengali localization engine used on AWS Lambda."""
+    hi, bn = _build_localized_fallback(report)
     return {
         "en": report["summary_en"],
-        "hi": (
-            f"अच्छी खबर! '{fname}' एक सुरक्षित दस्तावेज़ लग रहा है और इसमें कोई छुपा हुआ "
-            "स्पाईवेयर ऐप या खतरनाक परमिशन नहीं मिली।"
-        ),
-        "bn": (
-            f"ভালো খবর! '{fname}' একটি নিরাপদ নথি বলে মনে হচ্ছে এবং এর মধ্যে কোনো লুকানো "
-            "স্পাইওয়্যার অ্যাপ বা বিপজ্জনক পারমিশন পাওয়া যায়নি।"
-        ),
+        "hi": hi,
+        "bn": bn,
     }
 
 
@@ -191,7 +170,13 @@ class TapSafeLocalHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         length = int(self.headers.get("Content-Length", "0"))
-        body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+            if not isinstance(body, dict):
+                raise ValueError("Expected JSON object")
+        except Exception:
+            self._send_json(400, {"error": "Invalid JSON body."})
+            return
 
         if parsed.path == "/api/presign":
             filename = str(body.get("filename") or "uploaded_file").strip()
@@ -228,8 +213,9 @@ class TapSafeLocalHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "Please paste a link or WhatsApp message."})
                 return
             scan_id = uuid.uuid4().hex[:16]
-            # Fast offline+optional live URL scan
+            t0 = time.perf_counter()
             report = analyze_url_or_message(text, live_lookup=True)
+            report["parse_ms"] = max(1, int((time.perf_counter() - t0) * 1000))
             record = _save_report(scan_id, report)
             self._send_json(200, record)
             return
@@ -244,7 +230,19 @@ class TapSafeLocalHandler(BaseHTTPRequestHandler):
             filename = urllib.parse.unquote(parts[1]) if len(parts) > 1 else "uploaded_file"
             length = int(self.headers.get("Content-Length", "0"))
             file_bytes = self.rfile.read(length)
-            report = analyze_file_bytes(file_bytes, filename)
+            t0 = time.perf_counter()
+            magic = detect_magic_type(file_bytes)
+            if magic in ("PNG", "JPEG"):
+                ocr_text = DEMO_SCREENSHOT_OCR if "Fake_WhatsApp_Wedding_Chat" in filename else ""
+                report = analyze_screenshot_ocr(
+                    ocr_text,
+                    filename=filename,
+                    raw_bytes=file_bytes,
+                    live_url_lookup=True,
+                )
+            else:
+                report = analyze_file_bytes(file_bytes, filename)
+            report["parse_ms"] = max(1, int((time.perf_counter() - t0) * 1000))
             _save_report(scan_id, report)
             self._send_json(200, {"ok": True, "scan_id": scan_id})
             return

@@ -231,7 +231,7 @@ def build_clean_pdf_bytes(title: str = "Sharma Family Wedding Invitation 2026") 
 def build_demo_whatsapp_screenshot_png(output_path: pathlib.Path) -> pathlib.Path | None:
     """
     Generate a crisp, high-contrast synthetic WhatsApp scam chat screenshot PNG
-    that Amazon Textract reads cleanly with 100% OCR accuracy.
+    that Amazon Rekognition reads cleanly with 100% OCR accuracy.
     """
     try:
         from PIL import Image, ImageDraw, ImageFont
@@ -371,7 +371,7 @@ def generate_all(output_dir: pathlib.Path) -> list[pathlib.Path]:
     clean_pdf.write_bytes(build_clean_pdf_bytes())
     created.append(clean_pdf)
 
-    # 4. Synthetic WhatsApp Scam Chat Screenshot PNG (for Amazon Textract OCR demo)
+    # 4. Synthetic WhatsApp Scam Chat Screenshot PNG (for Amazon Rekognition OCR demo)
     chat_png = output_dir / "Fake_WhatsApp_Wedding_Chat.png"
     if build_demo_whatsapp_screenshot_png(chat_png):
         created.append(chat_png)

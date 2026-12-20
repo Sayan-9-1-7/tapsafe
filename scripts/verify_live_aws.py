@@ -5,7 +5,7 @@ Tests every single production route & AWS service:
   1. GET  /api/health
   2. File Scan: Sharma_Wedding_Invite_2026.pdf.apk  (S3 -> Lambda AXML/DEX -> Translate -> Polly -> DynamoDB)
   3. File Scan: Genuine_Wedding_Card.pdf            (Zero false positives -> SAFE 0/100)
-  4. Screenshot Scan: Fake_WhatsApp_Wedding_Chat.png (S3 -> Lambda -> Amazon Textract OCR -> Translate -> Polly)
+  4. Screenshot Scan: Fake_WhatsApp_Wedding_Chat.png (S3 -> Lambda -> Amazon Rekognition OCR -> Translate -> Polly)
   5. URL Scan: /api/scan-url                        (Scam link + RDAP/URLhaus + Translate -> Polly)
   6. GET  /api/radar                                (DynamoDB RADAR#ACTIVE)
 """

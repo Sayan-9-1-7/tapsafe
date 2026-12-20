@@ -1,11 +1,11 @@
 """
 Forensic analyzer for WhatsApp / SMS screenshots using OCR text extracted by
-Amazon Textract (`DetectDocumentText`).
+Amazon Rekognition (`DetectText`).
 
 Why this matters:
 - Parents rarely hunt inside `WhatsApp Documents` for an `.apk` file; instead,
   they screenshot shady WhatsApp forwards and ask family if it is real.
-- This module inspects the OCR text from Amazon Textract for disguised `.pdf.apk`
+- This module inspects the OCR text from Amazon Rekognition for disguised `.pdf.apk`
   file bubbles, phishing URLs, remote-desktop traps (AnyDesk/TeamViewer), fake
   KYC/challan alerts, and Digital Arrest scams.
 """
@@ -74,7 +74,7 @@ def analyze_screenshot_ocr(
     raw_bytes: bytes = b"",
     live_url_lookup: bool = True,
 ) -> dict[str, Any]:
-    """Analyze text extracted from a WhatsApp/SMS screenshot via Amazon Textract."""
+    """Analyze text extracted from a WhatsApp/SMS screenshot via Amazon Rekognition."""
     clean_name = (filename or "whatsapp_screenshot.png").strip()
     text = (ocr_text or "").strip()
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]

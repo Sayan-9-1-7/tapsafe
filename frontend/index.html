@@ -141,7 +141,7 @@
           </div>
         </div>
 
-        <!-- Panel 2: WhatsApp Screenshot OCR (Amazon Textract) -->
+        <!-- Panel 2: WhatsApp Screenshot OCR (Amazon Rekognition) -->
         <div class="input-panel" id="panel-screenshot">
           <div class="dropzone" id="shot-dropzone" tabindex="0" role="button" aria-label="Upload WhatsApp screenshot">
             <input type="file" id="shot-input" accept="image/png,image/jpeg" hidden />
@@ -297,13 +297,13 @@
                     <div class="ps-bubble">
                       <div class="ps-fwd">Forwarded many times</div>
                       <div class="ps-doc-card">
-                        <div class="ps-pdf-icon">PDF</div>
+                        <div class="ps-pdf-icon" id="replay-doc-icon">PDF</div>
                         <div class="ps-doc-meta">
                           <strong id="replay-fname">Wedding_Invite.pdf.apk</strong>
-                          <span>Disguised Android Installer</span>
+                          <span id="replay-doc-sub">Disguised Android Installer</span>
                         </div>
                       </div>
-                      <div class="ps-tap-pill">Tap "Install" → Trap Triggered</div>
+                      <div class="ps-tap-pill" id="replay-tap-pill">Tap "Install" → Trap Triggered</div>
                     </div>
                   </div>
 

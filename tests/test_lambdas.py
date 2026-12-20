@@ -230,7 +230,7 @@ class TestLambdaPipeline(unittest.TestCase):
             )
             self.assertEqual(after["total_alerts"], 0)
 
-    def test_s3_screenshot_textract_pipeline(self) -> None:
+    def test_s3_screenshot_rekognition_pipeline(self) -> None:
         png_bytes = b"\x89PNG\r\n\x1a\nFAKE_PNG_PAYLOAD"
         s3_key = "uploads/shot001/Fake_WhatsApp_Wedding_Chat.png"
         self.s3.put_object(Bucket="tapsafe-quarantine-test", Key=s3_key, Body=png_bytes)
@@ -263,6 +263,53 @@ class TestLambdaPipeline(unittest.TestCase):
         self.assertEqual(res["verdict"], "DANGER")
         self.assertIn("Sharma_Wedding_Invite_2026.pdf.apk", res["ocr_text"])
         self.assertGreaterEqual(res["parse_ms"], 1)
+
+    def test_presign_and_delete_input_validation(self) -> None:
+        bad_size = presign_and_url_scan.handler(
+            {
+                "rawPath": "/api/presign",
+                "requestContext": {"http": {"method": "POST"}},
+                "body": json.dumps({"filename": "..", "size_bytes": "not-a-number"}),
+            },
+            None,
+        )
+        self.assertEqual(bad_size["statusCode"], 400)
+
+        neg_size = presign_and_url_scan.handler(
+            {
+                "rawPath": "/api/presign",
+                "requestContext": {"http": {"method": "POST"}},
+                "body": json.dumps({"filename": "card.pdf", "size_bytes": -10}),
+            },
+            None,
+        )
+        self.assertEqual(neg_size["statusCode"], 400)
+
+        dot_name = presign_and_url_scan.handler(
+            {
+                "rawPath": "/api/presign",
+                "requestContext": {"http": {"method": "POST"}},
+                "body": json.dumps({"filename": "..", "size_bytes": 100}),
+            },
+            None,
+        )
+        self.assertEqual(dot_name["statusCode"], 200)
+        self.assertEqual(json.loads(dot_name["body"])["filename"], "uploaded_file")
+
+        fake_key_mod = mock.MagicMock()
+        with mock.patch.dict(
+            sys.modules,
+            {"boto3": mock.MagicMock(), "boto3.dynamodb": mock.MagicMock(), "boto3.dynamodb.conditions": fake_key_mod},
+        ):
+            bad_del = get_result_and_radar.handler(
+                {
+                    "rawPath": "/api/radar/delete",
+                    "requestContext": {"http": {"method": "POST"}},
+                    "body": "{invalid json",
+                },
+                None,
+            )
+            self.assertEqual(bad_del["statusCode"], 400)
 
 
 if __name__ == "__main__":

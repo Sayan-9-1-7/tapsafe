@@ -1,6 +1,6 @@
 /**
  * TapSafe Frontend Logic (Vanilla JS)
- * Drives 3 input modes (File, WhatsApp Screenshot OCR via Amazon Textract, Link/Message),
+ * Drives 3 input modes (File, WhatsApp Screenshot OCR via Amazon Rekognition, Link/Message),
  * live 4-stage pipeline console, interactive Android Phone Attack Replay, SVG Risk Gauge,
  * Amazon Polly voice alerts, bilingual WhatsApp Card PNG, and Dark/Light theme toggle.
  */
@@ -13,8 +13,33 @@
   let currentLang = "en";
   let replayTimer = null;
   let replayScene = 0;
+  let activeScanToken = 0;
 
   const $ = (id) => document.getElementById(id);
+
+  function stopVoicePlayback() {
+    const audioEl = $("polly-audio");
+    if (audioEl) {
+      audioEl.pause();
+      try {
+        audioEl.currentTime = 0;
+      } catch {
+        /* ignore if media not loaded */
+      }
+    }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  async function safeReadJson(resp) {
+    const raw = await resp.text();
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return { error: raw ? raw.slice(0, 180) : `Server error (HTTP ${resp.status})` };
+    }
+  }
 
   // Branding
   $("app-name").textContent = CFG.APP_NAME;
@@ -32,6 +57,7 @@
 
   // Top-level Views
   function switchView(viewName) {
+    stopVoicePlayback();
     document.querySelectorAll(".nav-tab").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${viewName}`));
     if (viewName === "radar") loadRadar();
@@ -127,6 +153,7 @@
   // Language Switcher
   document.querySelectorAll(".lang-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      stopVoicePlayback();
       currentLang = btn.dataset.lang;
       document.querySelectorAll(".lang-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
@@ -157,28 +184,38 @@
     replayTimer = setInterval(() => setReplayScene(replayScene + 1), 3600);
   }
 
-  // Voice Alert
-  $("btn-play-voice").addEventListener("click", () => {
-    if (!currentReport) return;
-    const audioEl = $("polly-audio");
-    const pollyUrl = currentReport.audio_urls && currentReport.audio_urls[currentLang];
-    if (pollyUrl) {
-      audioEl.src = pollyUrl;
-      audioEl.classList.remove("hidden");
-      audioEl.play().catch(() => {});
-      $("voice-source").textContent = "Playing spoken alert aloud";
-      return;
-    }
-    audioEl.classList.add("hidden");
-    const text = getTranslatedSummary(currentLang);
-    if ("speechSynthesis" in window) {
+  function speakWithBrowser(lang) {
+    const text = getTranslatedSummary(lang);
+    if ("speechSynthesis" in window && text) {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = currentLang === "hi" ? "hi-IN" : currentLang === "bn" ? "bn-IN" : "en-IN";
+      u.lang = lang === "hi" ? "hi-IN" : lang === "bn" ? "bn-IN" : "en-IN";
       u.rate = 0.95;
       window.speechSynthesis.speak(u);
       $("voice-source").textContent = "Playing spoken alert aloud";
+    } else {
+      $("voice-source").textContent = "Audio playback unavailable in this browser";
     }
+  }
+
+  // Voice Alert
+  $("btn-play-voice").addEventListener("click", () => {
+    if (!currentReport) return;
+    stopVoicePlayback();
+    const audioEl = $("polly-audio");
+    const pollyUrl = currentReport.audio_urls && currentReport.audio_urls[currentLang];
+    if (pollyUrl) {
+      if (audioEl.src !== pollyUrl) audioEl.src = pollyUrl;
+      audioEl.classList.remove("hidden");
+      $("voice-source").textContent = "Playing Amazon Polly voice alert aloud";
+      audioEl.play().catch(() => {
+        audioEl.classList.add("hidden");
+        speakWithBrowser(currentLang);
+      });
+      return;
+    }
+    audioEl.classList.add("hidden");
+    speakWithBrowser(currentLang);
   });
 
   // Download & Copy
@@ -272,6 +309,7 @@
   async function scanFile(file) {
     hideError();
     if (file.size > 15 * 1024 * 1024) return showError("File exceeds the 15 MB size limit.");
+    const token = ++activeScanToken;
     const isImage = /\.(png|jpe?g)$/i.test(file.name);
 
     try {
@@ -286,7 +324,8 @@
       } catch (e) {
         throw new Error(`Could not connect to server: ${e.message}`);
       }
-      const presign = await presignResp.json();
+      if (token !== activeScanToken) return;
+      const presign = await safeReadJson(presignResp);
       if (!presignResp.ok) throw new Error(presign.error || "Could not start inspection.");
 
       let putResp;
@@ -299,6 +338,7 @@
       } catch (e) {
         throw new Error(`Upload interrupted: ${e.message}`);
       }
+      if (token !== activeScanToken) return;
       if (!putResp.ok) throw new Error(`Upload failed (HTTP ${putResp.status}).`);
 
       showPipeline(
@@ -307,21 +347,25 @@
         "Zero code execution — strictly static inspection"
       );
 
-      const report = await pollScanResult(presign.scan_id, isImage);
+      const report = await pollScanResult(presign.scan_id, isImage, token);
+      if (token !== activeScanToken || !report) return;
       showPipeline(4, "Preparing multilingual voice & WhatsApp warning card…", "Complete!");
       setTimeout(() => {
+        if (token !== activeScanToken) return;
         hidePipeline();
         renderReport(report);
         loadRadar();
       }, 220);
     } catch (err) {
+      if (token !== activeScanToken) return;
       hidePipeline();
       showError(err.message || "Inspection failed.");
     }
   }
 
-  async function pollScanResult(scanId, isImage) {
+  async function pollScanResult(scanId, isImage, token) {
     for (let i = 0; i < 25; i++) {
+      if (token !== activeScanToken) return null;
       if (i === 2) {
         showPipeline(
           3,
@@ -330,8 +374,9 @@
         );
       }
       const resp = await fetch(`${API_BASE}/api/result/${encodeURIComponent(scanId)}`);
+      if (token !== activeScanToken) return null;
       if (resp.ok) {
-        const data = await resp.json();
+        const data = await safeReadJson(resp);
         if (data.status === "COMPLETED") return data;
         if (data.status === "FAILED") throw new Error(data.error || "Cloud dissector failed.");
       }
@@ -342,6 +387,7 @@
 
   async function scanUrl(text) {
     hideError();
+    const token = ++activeScanToken;
     try {
       showPipeline(2, "Analyzing WhatsApp link & message…", "Checking spoofed domains, RDAP age, URLhaus & generating voice alert");
       const resp = await fetch(`${API_BASE}/api/scan-url`, {
@@ -349,12 +395,14 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
-      const data = await resp.json();
+      if (token !== activeScanToken) return;
+      const data = await safeReadJson(resp);
       if (!resp.ok) throw new Error(data.error || "Link scan failed.");
       hidePipeline();
       renderReport(data);
       loadRadar();
     } catch (err) {
+      if (token !== activeScanToken) return;
       hidePipeline();
       showError(err.message || "Could not scan link.");
     }
@@ -403,6 +451,7 @@
   }
 
   function renderReport(report) {
+    stopVoicePlayback();
     currentReport = report;
     currentLang = "en";
     document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === "en"));
@@ -489,6 +538,17 @@
       const targetName =
         (report.apk_mentions && report.apk_mentions[0]) || report.filename || "Fake_Invite.pdf.apk";
       $("replay-fname").textContent = truncate(targetName, 34);
+
+      const isPureUrl =
+        report.input_type === "url" &&
+        !/(?:\.apk|\.xapk|\.exe)(?:$|\?)/i.test(targetName);
+      $("replay-doc-icon").textContent = isPureUrl ? "URL" : "PDF";
+      $("replay-doc-sub").textContent = isPureUrl
+        ? "Spoofed Phishing Website"
+        : "Disguised Android Installer";
+      $("replay-tap-pill").textContent = isPureUrl
+        ? 'Tap Link → Fake Login Trap'
+        : 'Tap "Install" → Trap Triggered';
 
       const firstPerm = (report.permissions || []).find((p) => p.includes("SMS") || p.includes("ACCESSIBILITY"));
       $("replay-perm-tag").textContent = firstPerm
@@ -677,13 +737,13 @@
 
     const hi = report.translations && report.translations.hi;
     if (hi) {
-      y += 16;
+      y = Math.min(y + 12, H - 178);
       ctx.fillStyle = theme.accent;
       ctx.font = "700 16px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
       ctx.fillText("हिंदी चेतावनी (परिवार के साथ साझा करें)", 44, y);
       ctx.fillStyle = "#0f172a";
-      ctx.font = "500 20px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      wrapText(ctx, hi, 44, y + 32, W - 88, 30, 3);
+      ctx.font = "500 19px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
+      wrapText(ctx, hi, 44, y + 30, W - 88, 28, 3);
     }
 
     ctx.fillStyle = "#0f172a";
@@ -703,23 +763,29 @@
     ctx.closePath();
   }
   function wrapText(ctx, text, x, y, maxW, lh, maxL) {
-    const words = String(text).split(/\s+/);
+    const words = String(text).split(/\s+/).filter(Boolean);
     let line = "";
     let count = 0;
-    for (const w of words) {
+    let truncated = false;
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
       const test = line ? `${line} ${w}` : w;
       if (ctx.measureText(test).width > maxW && line) {
+        if (count >= maxL - 1) {
+          truncated = true;
+          break;
+        }
         ctx.fillText(line, x, y);
         line = w;
         y += lh;
         count++;
-        if (count >= maxL - 1) break;
       } else {
         line = test;
       }
     }
     if (line) {
-      ctx.fillText(truncate(line, 92), x, y);
+      const finalLine = truncated ? `${truncate(line, 88)}…` : truncate(line, 92);
+      ctx.fillText(finalLine, x, y);
       y += lh;
     }
     return y;
@@ -735,10 +801,30 @@
   function hideError() { $("error-box").classList.add("hidden"); }
   function copyText(text, btn, doneLabel) {
     const orig = btn.textContent;
-    navigator.clipboard.writeText(text).then(() => {
+    const markDone = () => {
       btn.textContent = doneLabel;
       setTimeout(() => (btn.textContent = orig), 2200);
-    });
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(markDone).catch(() => fallbackCopy(text, markDone));
+    } else {
+      fallbackCopy(text, markDone);
+    }
+  }
+  function fallbackCopy(text, onDone) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      onDone();
+    } catch {
+      showError("Could not copy automatically — please copy manually.");
+    }
   }
   function escapeHtml(v) {
     return String(v ?? "")
